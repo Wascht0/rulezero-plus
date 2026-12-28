@@ -69,3 +69,18 @@ footer.site a { margin-right: 1rem; }
   td { border-bottom: none; padding: .2rem 0; }
   tr { border-bottom: 1px solid var(--line); padding: .5rem 0; }
 }
+
+/* Geteiltes Regelset (set.html) */
+.button {
+  display: block; max-width: 420px; padding: .85rem 1.25rem; border-radius: 999px; text-align: center;
+  background: var(--gold); color: #1a1405; font-weight: 700; font-size: 1.1rem;
+}
+.button:hover, .button:focus { background: var(--gold-soft); color: #1a1405; text-decoration: none; }
+h1, .lead { overflow-wrap: anywhere; }
+ul.rules { list-style: none; margin: 0; padding: 0; }
+ul.rules li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0; padding: .55rem 0; border-top: 1px solid var(--line); }
+ul.rules li:first-child { border-top: none; }
+ul.rules span { overflow-wrap: anywhere; min-width: 0; }
+ul.rules small { display: block; color: var(--muted); }
+ul.rules b { color: var(--gold); font-size: 1.15rem; white-space: nowrap; }
+ul.rules b.minus { color: #ffb0a6; }
