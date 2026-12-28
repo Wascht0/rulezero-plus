@@ -286,8 +286,8 @@ export default {
     {
       "id": "fate_round",
       "minus": false,
-      "de": "Schicksalsrunde",
-      "en": "Fate Rounds"
+      "de": "Neue Regel, bitte App aktualisieren",
+      "en": "New rule, please update the app"
     }
   ],
   "presets": [

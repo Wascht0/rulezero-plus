@@ -2,6 +2,8 @@
 // Ergebnis: { result: "ok", set } oder { result: "none" | "damaged" | "newer" | "nopreview" }
 
 const VERSION = 1, MAX_TEXT = 6000, MAX_BYTES = 16000, BY_ID = 255;
+/** Hält in set-data.js nur ihre Nummer frei. Die App lehnt sie ebenso ab. */
+const RETIRED = "fate_round";
 export const PAYLOAD = /^[0-9]{1,3}\.[A-Za-z0-9_-]+$/;
 
 class Newer extends Error {}
@@ -105,12 +107,12 @@ function parse(from, data) {
   const rules = [], seen = new Set();
   for (let n = number(0, 500); n > 0; n--) {
     const ruleId = id(data.rules), rule = data.rules.find(r => r.id === ruleId);
-    if (!rule) throw new Newer();
+    if (!rule || ruleId === RETIRED) throw new Newer();
     if (seen.has(ruleId)) throw new Bad();
     seen.add(ruleId);
     const points = number(1, 999);
     if (ruleId === "max_turn_duration") number(30, 3600);
-    rules.push({ rule, points: ruleId === "fate_round" ? 0 : rule.minus ? -points : points });   // die Schicksalsrunde ist nur ein Schalter
+    rules.push({ rule, points: rule.minus ? -points : points });
   }
   for (let n = number(0, 200); n > 0; n--) {
     const trigger = data.triggers[number(0, 0x7fffffff)];
