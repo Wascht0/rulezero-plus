@@ -17,6 +17,9 @@ export const h = (tag, props, ...children) => fill(document.createElement(tag), 
 export const s = (tag, props, ...children) => fill(document.createElementNS(SVG, tag), props, children);
 
 const PATHS = {
+  rulesets: ['M5 4.5h11a3 3 0 0 1 3 3v12H8a3 3 0 0 1-3-3z', 'M5 16.5a3 3 0 0 1 3-3h11', 'M9 8.5h6'],
+  nights: ['M4 6.5h16v13H4z', 'M4 10.5h16', 'M8 4v4', 'M16 4v4', 'M12 13v3.2l2 1.3'],
+  more: ['M5 7h14', 'M5 12h14', 'M5 17h14'],
   games: ['M8 4h9a2 2 0 0 1 2 2v11', 'M6 7h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z'],
   rivals: ['M4 4l9.5 9.5', 'M20 4l-9.5 9.5', 'M5 15l4 4', 'M19 15l-4 4', 'M7 17l-3 3', 'M17 17l3 3'],
   commanders: ['M4 18h16', 'M4.5 15l-1-8 5 3.5L12 5l3.5 5.5 5-3.5-1 8z'],

@@ -1,6 +1,7 @@
 // Die großen Seiten: Start, Jahresrückblick, Commander-Labor, Rivalen. Zahlen und Texte kommen fertig vom Server, hier entsteht nur das Bild.
 import { creditLine, face, ownFor, picture, seat } from './art.js';
 import { h, icon, s } from './dom.js';
+import { nightStrip } from './night.js';
 import { clock, day, language, month, number, people, percent, person, t } from './text.js';
 
 const NS = v => `${v}%`;
@@ -54,11 +55,12 @@ export function homePage(ctx, home) {
     can('year') && year?.games > 0 && door('#year', 'd-year wide', picture({ name: 'Sonnenwächter', x: .72, y: .34, kind: 'fade-left' }), h('span', { class: 'door-text' }, h('b', { class: 'digits huge' }, year.year), h('b', null, t('yourYear')))),
     can('rivals') && rival && door('#rivals/' + rival.person.id, 'd-duel wide', duelArt(...apart(me, rival.person)), h('span', { class: 'duel-title' }, t('youAgainst', { name: rival.person.name })), h('b', { class: 'digits left' }, rival.wins), h('b', { class: 'digits right' }, rival.theirWins)),
     can('commanders') && commander && door('#commanders', '', picture({ card: commander.image, name: commander.name, x: .5, y: .3, zoom: 1.15 }), label(t('yourCommanders'), t('strongest'))),
-    last && door('#games', '', picture({ name: 'Stimme des Waldes', x: .5, y: .3, zoom: 1.15 }), label(t('all'), games(year?.games ?? 0) + (year ? ` ${t('inYear', { year: year.year })}` : ''))),
+    can('rulesets') && door('#rulesets', 'd-shop', h('span', { class: 'mini-plates', 'aria-hidden': 'true' }, [8, 4, 3].map((n, i) => h('i', { class: i === 1 ? 'held' : '' }, h('b', { class: 'digits' }, n)))), label(t('workshopWord'), t('workshopHint'))),
+    last && !can('rulesets') && door('#games', '', picture({ name: 'Stimme des Waldes', x: .5, y: .3, zoom: 1.15 }), label(t('all'), games(year?.games ?? 0) + (year ? ` ${t('inYear', { year: year.year })}` : ''))),
     can('tv') && door('tv/', 'd-tv', h('span', { class: 'mini-tv', 'aria-hidden': 'true' }, [1, 2, 3, 4].map(i => h('i', null, picture({ own: i - 1, x: .5, y: .36, zoom: 1.2 })))), label(t('toTv'), t('toTvHint'))),
     last && door('#stats', 'plain-door', h('span', { class: 'mini-bars', 'aria-hidden': 'true' }, [38, 62, 45, 80, 56, 92, 70].map(v => h('i', { css: { height: NS(v) } }))), label(t('stats'), t('statsHint'))),
   ].filter(Boolean);
-  return [hero, ctx.fresh, waiting, doors.length > 0 && h('div', { class: doors.filter(d => !d.classList.contains('wide')).length === 4 ? 'doors four' : 'doors' }, doors), creditLineLater()];
+  return [hero, ctx.fresh, waiting, can('nights') && home.night && nightStrip(home.night), doors.length > 0 && h('div', { class: doors.filter(d => !d.classList.contains('wide')).length === 4 ? 'doors four' : 'doors' }, doors), creditLineLater()];
 }
 // Die Nennung muss vor den Bildern angemeldet sein, steht aber am Ende
 let line = null;

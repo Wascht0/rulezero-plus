@@ -39,7 +39,7 @@ let pending = [
   { id: 'p1', host: 'Sophie', startedAt: '2026-12-28T18:40:00Z', others: ['Max'] },
   { id: 'p2', host: 'Max', startedAt: '2026-12-22T19:10:00Z', others: ['Jonas', 'Sophie'] },
 ];
-const FEATURES = ['home', 'year', 'commanders', 'rivals', 'profile', 'privacy', 'game', 'tv'];
+const FEATURES = ['home', 'year', 'commanders', 'rivals', 'profile', 'privacy', 'game', 'tv', 'rulesets', 'nights'];
 const COSTS = ['{2}{W}{U}', '{3}{B}{G}', '{1}{G}{W}', '{3}{R}{W}'], card = name => ({ name, mana: COSTS[COMMANDERS.indexOf(name)] ?? '', image: null });
 let version = 1, base = Object.fromEntries(['name', 'card', 'picture', 'dim', 'field', 'text', 'chip', 'chipText', 'counters', 'styles', 'privacy'].map(k => [k, 'v1']));
 let me = {
@@ -102,7 +102,7 @@ const topRival = () => FRIENDS.map(versus).sort((a, b) => b.games - a.games)[0];
 
 function homeData() {
   const g = games[0], list = mine(), c = top(list, x => x.commander), low = g?.curve ? g.curve.Lena.reduce((m, life, round) => round && life < m.life ? { round, life } : m, { round: 0, life: 99 }) : null;
-  return { me: { name: me.name, color: me.colors.field, image: null }, pending: { games: pending }, year: { year: YEAR, games: list.length, wins: won(list) }, rival: topRival(), commander: { name: c.key, games: c.games, wins: c.wins, image: null }, night: null,
+  return { me: { name: me.name, color: me.colors.field, image: null }, pending: { games: pending }, year: { year: YEAR, games: list.length, wins: won(list) }, rival: topRival(), commander: { name: c.key, games: c.games, wins: c.wins, image: null }, night: nightData(),
     last: { ...slim(g), image: null, curve: g.curve?.Lena ?? null, low, headline: g.won ? (g.minLife <= 10 ? { kind: 'comeback', life: g.minLife } : { kind: 'win' }) : { kind: 'loss' } } };
 }
 function yearData() {
@@ -163,11 +163,44 @@ function saveProfile({ name, colors, commander, partner, cardAsBackground, dim, 
 function saveStyle({ name }) { const p = me.profile; me = { ...me, profile: { ...p, styles: [...p.styles, { id: 's' + ++version, name, commander: p.commander?.name ?? null, partner: p.partner?.name ?? null, cardAsBackground: p.cardAsBackground, dim: p.dim, image: null, colors: me.colors }] } }; touch('styles'); return full(); }
 function applyStyle({ id }) { const s = me.profile.styles.find(x => x.id === id); me = { ...me, colors: s.colors, profile: { ...me.profile, commander: s.commander ? card(s.commander) : null, partner: s.partner ? card(s.partner) : me.profile.partner, cardAsBackground: s.cardAsBackground, dim: s.dim } }; touch('card', 'picture', 'dim', 'field', 'text', 'chip', 'chipText'); return full(); }
 
+// ── Regelsets ───────────────────────────────────────────────────────────
+let shelf = [{ id: '11111111-1111-4111-8111-111111111111', name: 'Nebelrunde', icon: 'ghost', origin: 'preset_tafelrunde', shared: false, subscribers: 0, version: 'v1', updatedAt: '2026-12-28T20:00:00Z', readable: true,
+  rules: [{ id: 'damage_threshold_10', points: 8 }, { id: 'commander_killed', points: 4 }, { id: 'player_defeated', points: 3 }, { id: 'win', points: 2 }, { id: 'schmutz', points: 5 }], custom: [{ name: 'Krone erobert', trigger: 'MonarchGained', points: 5, penalty: false, threshold: null, count: null, fromRound: 3, maxPerGame: null, maxPerRound: 1, onlyFor: null }] },
+{ id: '22222222-2222-4222-8222-222222222222', name: 'Sonntagsrunde', icon: 'goblet', origin: null, shared: true, subscribers: 2, version: 'v1', updatedAt: '2026-12-20T20:00:00Z', readable: true, rules: [{ id: 'win', points: 10 }, { id: 'second_place', points: 4 }, { id: 'player_defeated', points: 5 }], custom: [] }];
+const fail = code => { throw Object.assign(new Error(code), { code }); }, found = id => shelf.find(s => s.id === id) ?? fail('not_found');
+/** Zählt nur, was das Beispielspiel hergibt; alles andere ist „unbekannt“, wie beim echten Server. */
+function trial({ rules, custom }) {
+  const g = games.find(x => x.hits), all = ['Lena', ...g.others], hit = (p, f) => g.hits.filter(x => x.from === p && f(x));
+  const count = { win: p => p === g.winner ? 1 : 0, second_place: p => p === g.out.at(-1).name ? 1 : 0, player_defeated: p => g.out.filter(o => o.by === p).length, commander_killed: p => hit(p, x => x.amount > 9).length, damage_threshold_10: p => hit(p, x => x.amount >= 10).length, damage_threshold_5: p => hit(p, x => x.amount >= 5).length, combat_damage: p => total(hit(p, () => true).map(x => x.amount)), first_kill: p => p === g.out[0].by ? 1 : 0, schmutz: p => p === g.others[0] ? 1 : 0 };
+  const known = rules.filter(r => count[r.id]), sum = new Map(all.map(p => [p, 0])), rows = known.map(r => { let times = 0; for (const p of all) { const n = count[r.id](p); times += n; sum.set(p, sum.get(p) + n * r.points * (r.id === 'schmutz' ? -1 : 1)); } return { rule: r.id, times, total: times * r.points * (r.id === 'schmutz' ? -1 : 1) }; });
+  const moved = total(rows.map(r => Math.abs(r.total))), before = gameData({ id: g.id }).players.map(p => p.points), place = list => list.map(v => 1 + list.filter(x => x > v).length), after = all.map(p => sum.get(p)), [a, b] = [place(before), place(after)];
+  return { game: { id: g.id, startedAt: g.startedAt, rounds: g.rounds, preset: 'preset_tafelrunde' }, players: all.map((name, i) => ({ slot: i + 1, name, me: !i, color: null, before: before[i], after: after[i], placeBefore: a[i], placeAfter: b[i] })),
+    rules: rows.map(r => ({ ...r, share: moved ? Math.round(100 * Math.abs(r.total) / moved) : 0 })).sort((x, y) => y.share - x.share), unknown: [...rules.filter(r => !count[r.id]).map(r => ({ rule: r.id })), ...custom.map((_, i) => ({ custom: i }))] };
+}
+const sets = {
+  rulesets: () => ({ sets: shelf.map(({ rules, custom, ...s }) => ({ ...s, ruleCount: rules.length + custom.length })) }), ruleset: ({ id }) => found(id), trial,
+  saveRuleset: ({ id, base: known, ...set }) => { const old = id && found(id); if (old && old.version !== known) fail('conflict'); const s = { shared: false, subscribers: 0, readable: true, ...old, ...set, id: id ?? crypto.randomUUID(), version: 'v' + ++version, updatedAt: new Date().toISOString() }; shelf = [s, ...shelf.filter(x => x !== old)]; return s; },
+  shareRuleset: ({ id, on }) => { const s = { ...found(id), shared: on, subscribers: 0, version: 'v' + ++version }; shelf = shelf.map(x => x.id === id ? s : x); return s; }, deleteRuleset: ({ id }) => { shelf = shelf.filter(x => x.id !== id); return { ok: true }; },
+};
+
+// ── Spieleabend: Termine immer kurz nach heute ──────────────────────────
+const evening = days => { const d = new Date(); d.setDate(d.getDate() + (4 - d.getDay() + 7) % 7 + (d.getDay() > 1 && d.getDay() < 5 ? 7 : 0) + days); d.setHours(19, 30, 0, 0); return d.toISOString(); };
+let group = { id: 'g1', name: 'Donnerstagsrunde', members: [{ key: 'me', me: true, person: null, name: 'Lena' }, ...FRIENDS.map(name => ({ key: person(name).id, me: false, person: person(name), name }))],
+  next: { id: 'e1', at: evening(0), required: 4, answers: { me: 'yes', 'v-max': 'yes', 'v-sophie': 'yes' } }, later: [{ id: 'e2', at: evening(28), required: 4, answers: { 'v-max': 'yes' } }],
+  poll: { id: 'p1', required: 4, options: [{ id: 'o1', at: evening(7), voters: ['me', 'v-max', 'v-sophie'] }, { id: 'o2', at: evening(9), voters: ['v-jonas'] }, { id: 'o3', at: evening(14), voters: ['v-max', 'v-jonas'] }] },
+  ranking: { season: 2, games: 22, hidden: 0, rows: [{ key: 'me', points: 398, games: 20, wins: 9 }, { key: 'v-max', points: 371, games: 21, wins: 7 }, { key: 'v-jonas', points: 312, games: 18, wins: 3 }, { key: 'v-sophie', points: 284, games: 16, wins: 3 }] } };
+const nightData = () => ({ groupId: 'g1', group: group.name, eventId: 'e1', at: group.next.at, answer: group.next.answers.me ?? null, coming: FRIENDS.map(person).filter(p => group.next.answers[p.id] === 'yes'), open: group.members.filter(m => !group.next.answers[m.key]).length });
+const nights = {
+  groups: () => ({ groups: [{ id: 'g1', name: group.name, members: 4, next: { at: group.next.at, answer: group.next.answers.me ?? null } }] }), group: () => group,
+  rsvp: ({ eventId, answer: a }) => { const set = e => { if (e.id !== eventId) return e; const answers = { ...e.answers }; if (a) answers.me = a; else delete answers.me; return { ...e, answers }; }; group = { ...group, next: set(group.next), later: group.later.map(set) }; return group; },
+  vote: ({ optionId, on }) => { group = { ...group, poll: { ...group.poll, options: group.poll.options.map(o => o.id === optionId ? { ...o, voters: [...o.voters.filter(v => v !== 'me'), ...(on ? ['me'] : [])] } : o) } }; return group; },
+};
+
 // Was die Liste zeigt; der Rest bleibt zum Rechnen hier
 const slim = ({ id, startedAt, seconds, rounds, players, commander, won: win, others, curve }) => ({ id, startedAt, seconds, rounds, players, commander, won: win, others, curve: !!curve });
 
 const actions = {
-  me: full, home: homeData, year: yearData, commanders: commanderList, commander: commanderData, rivals: rivalsData, game: gameData,
+  me: full, home: homeData, year: yearData, commanders: commanderList, commander: commanderData, rivals: rivalsData, game: gameData, ...sets, ...nights,
   cards: () => ({ cards }), favorite: ({ name, on }) => { cards = cards.map(c => c.name === name ? { ...c, favorite: on } : c); return { ok: true }; },
   saveProfile, saveStyle, applyStyle, deleteStyle: ({ id }) => { me = { ...me, profile: { ...me.profile, styles: me.profile.styles.filter(s => s.id !== id) } }; touch('styles'); return full(); },
   stats,

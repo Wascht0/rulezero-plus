@@ -213,7 +213,7 @@ export function colorsPage(ctx, me) {
     if (what === 'drop') { draft = null; return true; }
     if (what === 'keep') { const only = draft.changes; if (await save(ctx, { colors: Object.fromEntries(only.map(p => [p, draft.now[p]])) }, only)) { changed(); return false; } draft = null; return true; }
     return false;
-  });
+  }, colorsDirty, hash => hash.startsWith('#colors'));
 
   if (urls.length) Promise.all(urls.map(pixelsOf)).then(all => { pixels = all.filter(Boolean); if (!pixels.length) late = true; build(); });
   queueMicrotask(changed);
