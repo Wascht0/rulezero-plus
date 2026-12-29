@@ -4,12 +4,20 @@ import { damageLines, legend, monthBars, ring } from './charts.js';
 import { isColor, shown, STANDARD } from './colors.js';
 import { h, icon } from './dom.js';
 import { hereView, loginView, stopLogin } from './login.js';
+import { face } from './art.js';
+import { cardsPage, colorsDirty, colorsPage, dropColors, lookPage, overview } from './profile.js';
+import { homePage, labPage, rivalsPage, startCredits, yearPage } from './stage.js';
 import { clock, day, errorText, language, number, people, percent, person, setLanguage, t } from './text.js';
 
-const VIEWS = ['start', 'stats', 'profile'], PARTS = ['field', 'text', 'chip', 'chipText'], MAX_NAME = 40;
+// Seite → was der Server dafür können muss, ihr Punkt im Menü, volle Breite
+const PAGES = {
+  start: {}, games: {}, stats: { under: 'games' }, rivals: { needs: 'rivals', wide: true }, commanders: { needs: 'commanders', wide: true }, year: { needs: 'year', wide: true },
+  profile: {}, look: { needs: 'profile', under: 'profile' }, colors: { needs: 'profile', under: 'profile' }, cards: { needs: 'profile', under: 'profile' },
+};
+const MENU = [['start', 'start'], ['games', 'gamesNav'], ['rivals', 'rivals'], ['commanders', 'commandersNav'], ['year', 'yearNav']], PARTS = ['field', 'text', 'chip', 'chipText'], MAX_NAME = 40;
 const app = document.getElementById('app'), toastBox = document.getElementById('toast');
 const cache = new Map();                      // Aktion und Auswahl → Antwort
-let signedIn = false, view = 'start', turn = 0, main, filter = {}, draft = null, list = null, note = null, foreignCode = false, toastTimer;
+let signedIn = false, view = 'start', args = [], guard = null, turn = 0, main, filter = {}, draft = null, list = null, note = null, foreignCode = false, toastTimer;
 let visit = null;          // Einmal-Link aus der App: { link, ask } bis er eingelöst oder verworfen ist
 let byCode = false, fresh = false;   // am Handy doch der QR-Code; gerade per Link angemeldet
 
@@ -20,7 +28,18 @@ const footer = () => {
   const german = language() === 'de';
   return h('footer', null, h('a', { href: german ? '../support.html' : '../support-en.html' }, t('help')), h('a', { href: german ? '../datenschutz.html' : '../privacy.html' }, t('privacy')), h('a', { href: '../impressum.html' }, t('imprint')), signedIn && languageButton());
 };
-const navigation = () => h('nav', { 'aria-label': t('nav') }, VIEWS.map(v => h('a', { href: '#' + v, 'data-view': v }, icon(v), h('span', null, t(v)))));
+const ME = 'me{}';
+const can = feature => !feature || !!cache.get(ME)?.features?.includes(feature);
+const nav = h('nav'), who = h('a', { class: 'me-link', href: '#profile', 'data-view': 'profile' });
+/** Nur, was der Server schon kann. Das Profil steht als eigenes Gesicht daneben. */
+function menu() {
+  const me = cache.get(ME);
+  nav.setAttribute('aria-label', t('nav'));
+  nav.replaceChildren(...[...MENU.filter(([v]) => can(PAGES[v].needs)), ...(MENU.every(([v]) => !can(PAGES[v].needs) || !PAGES[v].needs) ? [['stats', 'stats']] : [])].map(([v, text]) => h('a', { href: '#' + v, 'data-view': v }, icon(v), h('span', null, t(text)))));
+  who.replaceChildren(...(me ? [face({ name: me.name, look: me.profile?.commander?.name ?? me.name, image: me.profile?.commander?.image }), h('span', { class: 'me-name' }, h('span', { class: 'hidden' }, t('account') + ': '), me.name)] : []));
+  const at = PAGES[view]?.under ?? view;
+  for (const link of [...nav.children, who]) if (link.dataset.view === at || view === 'stats' && link.dataset.view === 'stats') link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
+}
 
 function draw() {
   document.documentElement.lang = language();
@@ -28,7 +47,7 @@ function draw() {
   app.className = signedIn ? 'inside' : 'outside';
   app.replaceChildren(...[
     PREVIEW && h('p', { class: 'preview' }, t('previewBanner')),
-    h('header', null, brand(), signedIn && navigation(), signedIn ? h('button', { class: 'out', onclick: logout }, t('logout')) : languageButton()),
+    h('header', null, brand(), signedIn && nav, signedIn ? who : languageButton()),
     main, footer()].filter(Boolean));
   open(false);
 }
@@ -41,15 +60,19 @@ function toast(text) {
 }
 
 const title = text => { document.title = `${text} – ${CONFIG.name}`; };
-function put(...content) { main.replaceChildren(...content); main.classList.remove('busy'); }
+function put(...content) { main.replaceChildren(...content.flat(2).filter(Boolean)); main.classList.remove('busy'); }
 
 // ── Wechseln und Laden ──────────────────────────────────────────────────
 const stats = f => ['stats', f];
 const NEEDS = {
-  start: () => [['me', {}], stats({}), ['pending', {}], ['games', { limit: 5 }]],
+  start: () => can('home') ? [['home', {}]] : [['me', {}], stats({}), ['pending', {}], ['games', { limit: 5 }]],
+  year: ([year]) => [['year', /^2\d{3}$/.test(year ?? '') ? { year: Number(year) } : {}]],
+  rivals: () => [['rivals', {}]],
+  commanders: () => [['commanders', {}]],
+  look: () => [['me', {}]], colors: () => [['me', {}]], cards: () => [['me', {}], ['cards', {}]],
   games: () => [],
   stats: () => [stats(filter)],
-  profile: () => [['me', {}]],
+  profile: () => can('profile') ? [['me', {}], stats({})] : [['me', {}]],
 };
 const key = ([action, data]) => action + JSON.stringify(data);
 
@@ -67,15 +90,32 @@ async function open(focus = true) {
   if (visit) return visit.ask ? askSwitch() : enterByLink();
   if (foreignCode) return scanInApp();
   if (!signedIn) return outside(focus);
-  const wanted = location.hash.slice(1);
-  view = wanted === 'games' || VIEWS.includes(wanted) ? wanted : 'start';
+  if (!cache.has(ME)) {   // zuerst: wer ist das, und was kann der Server
+    const late = setTimeout(() => current() && put(h('p', { class: 'loading', role: 'status' }, t('loading'))), 250);
+    try { cache.set(ME, await call('me')); } catch (e) { if (current() && !ended(e)) put(trouble(e, () => open(false))); return; } finally { clearTimeout(late); }
+    if (!current()) return;
+  }
+  const [wanted, ...rest] = location.hash.slice(1).split('/');
+  view = PAGES[wanted] && can(PAGES[wanted].needs) ? wanted : 'start';
+  args = view === wanted ? rest.map(x => { try { return decodeURIComponent(x); } catch { return x; } }) : [];
   if (view !== 'start') fresh = false;
-  title(t(view === 'games' ? 'all' : view));
-  for (const link of app.querySelectorAll('nav a')) link.dataset.view === (view === 'games' ? 'start' : view) ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current');
+  if (view !== 'colors') { guard = null; if (view !== 'look') dropColors(); }
+  title(t({ games: 'all', commanders: 'lab', year: 'yearNav', profile: 'account', look: 'Profile_LookTitle', colors: 'Profile_Colors', cards: args[0] === 'partner' ? 'Cards_PartnerTitle' : 'Cards_Title' }[view] ?? view));
+  main.classList.toggle('wide', !!PAGES[view].wide || view === 'start' && can('home'));
+  menu();
 
-  const needs = NEEDS[view](), have = () => needs.map(n => cache.get(key(n)));
+  let needs = NEEDS[view](args);
+  if (view === 'commanders') {   // die Namen für den Vergleich stehen erst nach der Liste fest
+    const all = cache.get('commanders{}');
+    try { const list = (all ?? await call('commanders')).commanders; if (!current()) return; cache.set('commanders{}', { commanders: list });
+      const names = args.length ? args.slice(0, 2).filter(n => list.some(c => c.name === n)) : list.slice(0, 2).map(c => c.name);
+      if (!names.length && list[0]) names.push(list[0].name);
+      needs = [...needs, ...names.map(name => ['commander', { name }])]; } catch (e) { if (current() && !ended(e)) put(trouble(e, () => open(false))); return; }
+  }
+  const have = () => needs.map(n => cache.get(key(n)));
   const paint = () => {
     const chosen = document.activeElement?.closest('.filters') && document.activeElement.getAttribute('aria-label');
+    startCredits();
     put(...BUILD[view](...have()));
     if (chosen) main.querySelector(`.filters [aria-label="${CSS.escape(chosen)}"]`)?.focus({ preventScroll: true });
     if (focus) main.querySelector('h1')?.focus({ preventScroll: true }); focus = false;
@@ -88,7 +128,8 @@ async function open(focus = true) {
     const fresh = await Promise.all(needs.map(([action, data]) => call(action, data)));
     if (!current()) return;
     needs.forEach((n, i) => cache.set(key(n), fresh[i]));
-    if (JSON.stringify(fresh) !== before && !(view === 'profile' && before && dirty())) paint();
+    if (needs.some(n => n[0] === 'me')) menu();
+    if (JSON.stringify(fresh) !== before && !(view === 'profile' && before && !can('profile') && dirty()) && !document.querySelector('dialog[open]')) paint();
   } catch (e) {
     if (!current() || ended(e)) return;
     if (before) toast(errorText(e.code));
@@ -109,7 +150,7 @@ function ended(e) {
 }
 
 /** Nichts vom vorigen Konto bleibt stehen. */
-function forget() { cache.clear(); filter = {}; draft = null; list = null; fresh = false; byCode = false; }
+function forget() { cache.clear(); dropColors(); guard = null; filter = {}; draft = null; list = null; fresh = false; byCode = false; }
 
 function leave(why) {
   dropSession();
@@ -221,9 +262,10 @@ function waitingRow(g) {
       if (e.code !== 'not_found') { for (const b of row.querySelectorAll('button')) b.disabled = false; return; }
     }
     list = null;
-    const waiting = key(['pending', {}]);
-    cache.set(waiting, { games: cache.get(waiting).games.filter(x => x.id !== g.id) });
-    for (const k of [...cache.keys()]) if (k.startsWith('stats') && k !== key(stats({}))) cache.delete(k);
+    const without = p => ({ games: p.games.filter(x => x.id !== g.id) }), home = cache.get('home{}'), waiting = cache.get('pending{}');
+    if (home) cache.set('home{}', { ...home, pending: without(home.pending) });
+    if (waiting) cache.set('pending{}', without(waiting));
+    for (const k of [...cache.keys()]) if (/^(stats|year|rivals|commander)/.test(k) && k !== key(stats({}))) cache.delete(k);
     if (view === 'start') open(false);
   };
   const ask = () => row.replaceChildren(h('div', { class: 'grow' }, t('sure')), buttons(h('button', { onclick: normal }, t('cancel')), h('button', { class: 'red', onclick: () => send(false) }, t('decline'))));
@@ -237,8 +279,27 @@ const table = (heads, rows) => h('table', null, heads && h('thead', null, h('tr'
   h('tbody', null, rows.map(row => h('tr', null, row.map((x, i) => i ? h('td', null, x) : h('th', { scope: 'row' }, x))))));
 
 // ── Ansichten ───────────────────────────────────────────────────────────
+/** Was die Seiten in eigenen Dateien vom Rahmen brauchen. */
+const ctx = {
+  can, icon, toast, ended, logout, at: v => view === v, me: () => cache.get(ME), waiting: g => waitingRow(g),
+  get fresh() { return fresh ? h('div', { class: 'card fresh' }, stayRow()) : null; },
+  /** Antwort nach dem Speichern: gilt überall, Start und Listen holen sich den neuen Stand. */
+  took: me => { cache.set(ME, me); for (const k of ['home{}', 'cards{}', 'rivals{}']) cache.delete(k); menu(); },
+  reload: async () => { try { ctx.took(await call('me')); } catch (e) { ended(e); } },
+  redraw: () => { const y = scrollY; startCredits(); put(...BUILD[view](...NEEDS[view](args).map(n => cache.get(key(n))))); scrollTo(0, y); },
+  leave: ask => { guard = ask; },
+  session: me => h('div', { class: 'ui-card' }, me.session && [h('p', null, `${me.session.browser}, ${me.session.device}`), h('p', { class: 'small' }, t('since', { date: day(me.session.createdAt) })), h('p', { class: 'small' }, t('remote'))], !PREVIEW && stayRow()),
+};
+
 const BUILD = {
-  start: (me, all, pending, recent) => [
+  year: y => yearPage(ctx, y),
+  rivals: r => rivalsPage(ctx, r, args[0]),
+  commanders: (all, ...pair) => labPage(ctx, all, pair),
+  look: me => lookPage(ctx, me),
+  colors: me => colorsPage(ctx, me),
+  cards: (me, all) => cardsPage(ctx, me, all, args[0] === 'partner'),
+
+  start: (me, all, pending, recent) => can('home') ? homePage(ctx, me) : [
     h('h1', { tabindex: -1 }, t('hello', { name: me.name })),
     fresh && h('div', { class: 'card fresh' }, stayRow()),
     all.games > 0 && h('div', { class: 'tiles' }, tile(number(all.games), t(all.games === 1 ? 'game1' : 'games')), tile(number(all.wins), t(all.wins === 1 ? 'win1' : 'wins'), true), tile(percent(all.wins, all.games), t('rate'), true), tile(number(all.kills), t('kills')), tile(clock(all.seconds / all.games), t('average'))),
@@ -251,7 +312,7 @@ const BUILD = {
 
   games: () => {
     const rows = h('ul', { class: 'rows' }, list?.games.map(gameRow));
-    return [h('a', { class: 'back', href: '#start' }, icon('back', 20), t('start')), h('h1', { tabindex: -1 }, t('all')),
+    return [h('div', { class: 'top' }, h('h1', { tabindex: -1 }, t('all')), h('a', { class: 'button-like', href: '#stats' }, icon('stats', 20), t('stats'))),
       list && !list.games.length ? nobody() : h('section', { class: 'card' }, rows, list?.next && h('button', { class: 'more', onclick: e => { e.target.disabled = true; moreGames(); } }, t('more')), !list && h('p', { class: 'small' }, t('loading')), list && hasGuests(list.games) && h('p', { class: 'small foot' }, t('guests')))];
   },
 
@@ -278,7 +339,8 @@ const BUILD = {
         card(t('sums'), null, table(null, [[t('dealt'), number(all.damageDealt)], [t('taken'), number(all.damageTaken)], [t('kills'), number(all.kills)], [t('roundsPlayed'), number(all.rounds)], [t('playtime'), `${clock(all.seconds)} ${t('hours')}`]])))];
   },
 
-  profile: me => {
+  profile: (me, all) => {
+    if (can('profile')) return overview(ctx, me, all);
     draft ??= { name: me.name, colors: Object.fromEntries(PARTS.map(p => [p, me.colors[p]?.toUpperCase() ?? null])) };
     const problem = h('p', { class: 'problem', id: 'problem', role: 'alert' });
     const name = h('input', { id: 'name', type: 'text', maxlength: MAX_NAME, autocomplete: 'off', spellcheck: 'false', value: draft.name, 'aria-describedby': 'problem', oninput: e => { draft.name = e.target.value; problem.textContent = ''; refresh(); } });
@@ -331,13 +393,13 @@ const BUILD = {
       h('div', { class: 'grid two profile' },
         h('div', { class: 'stack' }, h('section', { class: 'card' }, h('label', { class: 'h2', for: 'name' }, t('name')), name, problem), card(t('colors'), null, h('ul', { class: 'rows' }, colors.map(c => c.row)))),
         h('div', { class: 'stack' }, card(t('look'), null, field, reading, h('p', { class: 'small' }, t('lookCard'))),
-          h('p', { class: 'small quiet' }, t('everywhere')), own && card(t('session'), null, h('p', null, `${own.browser}, ${own.device}`), h('p', { class: 'small' }, t('since', { date: day(own.createdAt) })), h('p', { class: 'small' }, t('remote')), !PREVIEW && stayRow())))];
+          h('p', { class: 'small quiet' }, t('everywhere')), own && card(t('session'), null, h('p', null, `${own.browser}, ${own.device}`), h('p', { class: 'small' }, t('since', { date: day(own.createdAt) })), h('p', { class: 'small' }, t('remote')), !PREVIEW && stayRow()), h('button', { onclick: logout }, t('logout'))))];
   },
 };
 
 // ── Änderungen am Profil ────────────────────────────────────────────────
 function changes() {
-  const me = cache.get(key(['me', {}])), out = {};
+  const me = cache.get(ME), out = {};
   if (!draft || !me) return out;
   if (draft.name.trim() !== me.name) out.name = draft.name.trim();
   const colors = Object.fromEntries(PARTS.filter(p => (draft.colors[p] ?? null) !== (me.colors[p]?.toUpperCase() ?? null)).map(p => [p, draft.colors[p] ?? null]));
@@ -362,8 +424,17 @@ async function moreGames() {
 if (self !== top) document.body.replaceChildren();   // nicht in fremde Seiten einbetten lassen
 else {
   signedIn = !PREVIEW && hasSession();
-  addEventListener('hashchange', () => open());
-  addEventListener('beforeunload', e => { if (signedIn && dirty()) e.preventDefault(); });
+  addEventListener('hashchange', async () => {
+    if (guard && !location.hash.startsWith('#colors') && colorsDirty()) {   // ungespeicherte Farben: erst fragen
+      const ask = guard, to = location.hash;
+      history.replaceState(null, '', '#colors');
+      if (document.querySelector('dialog[open]') || !await ask()) return;
+      guard = null;
+      if (location.hash !== to) { location.hash = to; return; }
+    }
+    open();
+  });
+  addEventListener('beforeunload', e => { if (signedIn && (dirty() || colorsDirty())) e.preventDefault(); });
   // In einem anderen Tab abgemeldet
   addEventListener('storage', e => { if (e.key === 'portal.session' && !e.newValue && signedIn) leave(t('loggedOut')); });
   draw();

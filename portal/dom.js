@@ -17,7 +17,11 @@ export const h = (tag, props, ...children) => fill(document.createElement(tag), 
 export const s = (tag, props, ...children) => fill(document.createElementNS(SVG, tag), props, children);
 
 const PATHS = {
-  start: ['M8 4h9a2 2 0 0 1 2 2v11', 'M6 7h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z'],
+  games: ['M8 4h9a2 2 0 0 1 2 2v11', 'M6 7h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z'],
+  rivals: ['M4 4l9.5 9.5', 'M20 4l-9.5 9.5', 'M5 15l4 4', 'M19 15l-4 4', 'M7 17l-3 3', 'M17 17l3 3'],
+  commanders: ['M4 18h16', 'M4.5 15l-1-8 5 3.5L12 5l3.5 5.5 5-3.5-1 8z'],
+  year: ['M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z'],
+  start: ['M4 11l8-7 8 7', 'M6 9.5V20h4.5v-5.5h3V20H18V9.5'],
   stats: ['M5 20v-7', 'M12 20V5', 'M19 20v-11'],
   profile: ['M12 4.2a3.8 3.8 0 1 1 0 7.6a3.8 3.8 0 0 1 0-7.6z', 'M4.5 20.5c0-4 3.4-6.5 7.5-6.5s7.5 2.5 7.5 6.5'],
   clock: ['M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 0 1 0-17z', 'M12 7.5V12l3 2'],

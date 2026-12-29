@@ -1,0 +1,11 @@
+Magic-Zeichen in der App / Magic symbols in this app
+
+table_ct_energy.svg (Energie, "e") und table_ct_initiative.svg (Dungeon, "ability-dungeon")
+stammen aus dem Projekt "Mana" von Andrew Gioia, https://github.com/andrewgioia/mana,
+Farbe und Größe angepasst.
+
+Mana font: SIL Open Font License 1.1, https://openfontlicense.org (Text: siehe OFL-Figtree.txt, Abschnitt
+"SIL OPEN FONT LICENSE Version 1.1").
+
+All mana, tap, and card type symbol images are copyright Wizards of the Coast (https://magicthegathering.com).
+Rule Zero Plus is not affiliated with, endorsed, sponsored, or specifically approved by Wizards of the Coast.

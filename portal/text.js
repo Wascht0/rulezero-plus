@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { WORDS } from './words.js';
 
 const de = {
   start: 'Start', stats: 'Statistik', profile: 'Profil', logout: 'Abmelden', help: 'Hilfe', privacy: 'Datenschutz', imprint: 'Impressum', nav: 'Bereiche',
@@ -32,6 +33,16 @@ const de = {
   loggedOut: 'Du bist abgemeldet', loggedOutOffline: 'Hier abgemeldet, aber ohne Verbindung zum Server. Melde den Browser zur Sicherheit auch am Handy ab.', ended: 'Deine Anmeldung ist abgelaufen oder wurde am Handy beendet. Melde dich neu an.',
   e_offline: 'Keine Verbindung. Versuche es noch einmal.', e_rate_limited: 'Zu viele Versuche. Warte kurz.', e_account_blocked: 'Dieses Konto ist gesperrt.', e_name_empty: 'Bitte gib einen Namen ein.', e_name_too_long: 'Der Name ist zu lang.',
   e_name_blocked: 'Dieser Name ist nicht erlaubt.', e_color_invalid: 'Diese Farbe geht nicht.', e_not_found: 'Das gibt es nicht mehr.', e_link_invalid: 'Dieser Link gilt nicht mehr. Öffne die Seite in der App noch einmal.', e_other: 'Das hat nicht geklappt. Versuche es später noch einmal.',
+  // Ausbau: Start, Rückblick, Commander-Labor, Rivalen, Profil
+  gamesNav: 'Spiele', rivals: 'Rivalen', commandersNav: 'Commander', yearNav: 'Rückblick', account: 'Profil',
+  h_comeback: 'Von {n} Leben zum Sieg', h_comeback1: 'Mit 1 Leben zum Sieg', h_untouched: 'Ohne einen Kratzer', h_win: 'Dieser Abend gehörte dir', h_close: 'Bis zum Schluss gekämpft', h_loss: 'Diesmal ging es daneben',
+  yourLife: 'Deine Lebenspunkte im Lauf des Spiels', lowPoint: 'Runde {round}: noch {life} Leben', lowPoint1: 'Runde {round}: noch 1 Leben', relive: 'Spiel nacherleben', yourYear: 'Dein Jahr auf der Bühne', youAgainst: 'Du gegen {name}', yourCommanders: 'Deine Commander', strongest: 'Welcher ist wirklich stark?', inYear: 'in {year}', statsHint: 'Alle Zahlen mit Filtern', credits: 'Kartenbilder: {names} · ™ & © Wizards of the Coast',
+  yearEmpty: '{year} ist noch leer', yearTitle: '{name}, das war dein {year}', yearGames: 'Spiele, {wins} gewonnen', yearGames1: 'Spiel, {wins} gewonnen', favourite: 'Dein Lieblings-Commander', nemesis: 'Dein Angstgegner', toughest: 'Dein härtester Gegner', to: 'zu', sharedGames: 'Siege in {n} gemeinsamen Spielen', sharedGames1: 'Siege in 1 gemeinsamen Spiel', longest: 'Längstes Spiel', hoursOn: 'Stunden, am {date}', usually: 'Sonst im Schnitt {time}',
+  m_comeback: 'Größte Aufholjagd', comebackText: 'Leben übrig und trotzdem gewonnen, am {date}', m_streak: 'Beste Serie', streakText: 'Siege hintereinander', m_hit: 'Härtester Treffer', hitText: 'Schaden auf einmal, am {date}', bestMonth: 'Dein Monat', yearOf: '{name}: {year}', sharePicture: 'Bild teilen', shareNote: 'Nur deine Zahlen, keine Namen anderer.', monthShort: 'Bester Monat {month}', longestShort: 'Längstes Spiel {time} Std.', pictureSaved: 'Bild gespeichert', next: 'Weiter',
+  lab: 'Commander-Labor', labEmpty: 'Noch kein Commander', labEmptyText: 'Wähle in deinem Profil einen Commander. Nach dem nächsten Spiel steht er hier.', compareWith: 'Vergleichen mit', noCompare: 'Ohne Vergleich', winsIn: '{wins} in {n} Spielen', winsIn1: '{wins} in 1 Spiel', neverPlayed: 'noch nie', damagePerRound: 'Schaden je Runde', strongIn: 'Stark in Runde {round}',
+  rivalsEmpty: 'Noch keine Rivalen', rivalsEmptyText: 'Hier erscheinen Mitspieler mit Konto, sobald ihr zusammen gespielt habt.', rivalsHint: 'Dicke Linie, viel Schaden. Die Farbe zeigt, wer vorne liegt.', rivalsNoDamage: 'Linien erscheinen, sobald der Tisch weiß, wer wem Schaden macht.', damageWord: 'Schaden', knockouts: 'Ausgeschaltet', biggestHit: 'Größter Treffer', lastWon: 'Zuletzt gewonnen:',
+  onlyInApp: 'In der App', onlyInAppText: 'Datenschutz, Tischpass und Konto löschen findest du in der App unter Profil. Effekte und Sprache stellst du auf jedem Gerät selbst ein.', changedElsewhere: 'Auf einem anderen Gerät geändert. Hier ist der neue Stand.',
+  e_conflict: 'Auf einem anderen Gerät geändert. Versuche es noch einmal.', e_limit: 'Mehr gehen nicht. Lösche zuerst etwas.', e_cards_unavailable: 'Die Kartensuche antwortet gerade nicht. Versuche es gleich noch einmal.', e_partner_same: 'Diese Karte ist schon dein erster Commander.',
 };
 
 const en = {
@@ -66,9 +77,18 @@ const en = {
   loggedOut: 'You are signed out', loggedOutOffline: 'Signed out here, but without reaching the server. To be safe, sign this browser out on your phone too.', ended: 'Your sign-in has expired or was ended on your phone. Please sign in again.',
   e_offline: 'No connection. Please try again.', e_rate_limited: 'Too many attempts. Please wait a moment.', e_account_blocked: 'This account is blocked.', e_name_empty: 'Please enter a name.', e_name_too_long: 'The name is too long.',
   e_name_blocked: 'This name is not allowed.', e_color_invalid: 'This colour does not work.', e_not_found: 'This no longer exists.', e_link_invalid: 'This link is no longer valid. Open the page from the app again.', e_other: 'That did not work. Please try again later.',
+  gamesNav: 'Games', rivals: 'Rivals', commandersNav: 'Commanders', yearNav: 'Year in review', account: 'Profile',
+  h_comeback: 'From {n} life to victory', h_comeback1: 'From 1 life to victory', h_untouched: 'Without a scratch', h_win: 'This night was yours', h_close: 'Fought to the very end', h_loss: 'Not your night',
+  yourLife: 'Your life total over the game', lowPoint: 'Round {round}: {life} life left', lowPoint1: 'Round {round}: 1 life left', relive: 'Relive the game', yourYear: 'Your year on stage', youAgainst: 'You against {name}', yourCommanders: 'Your commanders', strongest: 'Which one is really strong?', inYear: 'in {year}', statsHint: 'All numbers with filters', credits: 'Card art: {names} · ™ & © Wizards of the Coast',
+  yearEmpty: '{year} is still empty', yearTitle: '{name}, that was your {year}', yearGames: 'games, {wins} won', yearGames1: 'game, {wins} won', favourite: 'Your favourite commander', nemesis: 'Your nemesis', toughest: 'Your toughest opponent', to: 'to', sharedGames: 'Wins in {n} games together', sharedGames1: 'Wins in 1 game together', longest: 'Longest game', hoursOn: 'hours, on {date}', usually: 'Usually {time} on average',
+  m_comeback: 'Greatest comeback', comebackText: 'life left and still won, on {date}', m_streak: 'Best streak', streakText: 'wins in a row', m_hit: 'Hardest hit', hitText: 'damage at once, on {date}', bestMonth: 'Your month', yearOf: '{name}: {year}', sharePicture: 'Share picture', shareNote: 'Only your numbers, no names of others.', monthShort: 'Best month {month}', longestShort: 'Longest game {time} hrs', pictureSaved: 'Picture saved', next: 'Next',
+  lab: 'Commander lab', labEmpty: 'No commander yet', labEmptyText: 'Choose a commander in your profile. After your next game it shows up here.', compareWith: 'Compare with', noCompare: 'No comparison', winsIn: '{wins} in {n} games', winsIn1: '{wins} in 1 game', neverPlayed: 'never', damagePerRound: 'Damage per round', strongIn: 'Strong in round {round}',
+  rivalsEmpty: 'No rivals yet', rivalsEmptyText: 'Players with an account appear here once you have played together.', rivalsHint: 'Thick line, much damage. The colour shows who is ahead.', rivalsNoDamage: 'Lines appear once the table knows who damages whom.', damageWord: 'Damage', knockouts: 'Knocked out', biggestHit: 'Biggest hit', lastWon: 'Latest winners:',
+  onlyInApp: 'In the app', onlyInAppText: 'Privacy, seat pass and deleting your account are in the app under Profile. Effects and language are set on each device.', changedElsewhere: 'Changed on another device. This is the latest version.',
+  e_conflict: 'Changed on another device. Please try again.', e_limit: 'That is the maximum. Delete something first.', e_cards_unavailable: 'The card search is not answering. Please try again in a moment.', e_partner_same: 'This card is already your first commander.',
 };
 
-const TEXTS = { de, en }, KEY = 'portal.lang';
+const TEXTS = { de: { ...WORDS.de, ...de }, en: { ...WORDS.en, ...en } }, KEY = 'portal.lang';
 const remembered = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 let lang = TEXTS[remembered()] ? remembered() : (navigator.language ?? 'de').startsWith('de') ? 'de' : 'en';
 
@@ -77,7 +97,7 @@ export function setLanguage(next) {
   lang = next;
   try { localStorage.setItem(KEY, next); } catch { /* gilt dann nur bis zum Neuladen */ }
 }
-export const t = (key, values = {}) => TEXTS[lang][key].replace(/\{(\w+)\}/g, (_, k) => k === 'app' ? CONFIG.name : values[k]);
+export const t = (key, values = {}) => TEXTS[lang][key].replace(/\{(\w+)\}/g, (all, k) => k === 'app' ? CONFIG.name : k in values ? values[k] : all);
 export const errorText = code => TEXTS[lang]['e_' + code] ?? TEXTS[lang].e_other;
 
 export const number = n => new Intl.NumberFormat(lang).format(n);

@@ -1,29 +1,56 @@
 // Beispieldaten für die Vorschau. Alles erfunden, nichts wird gespeichert oder verschickt.
 const DAY = 86400000;
-const COMMANDERS = ['Ylva, Hüterin der Nebel', 'Brannoc, Glutschmied', 'Die Wandernde Eiche', 'Sefira Sternenlied'];
+const COMMANDERS = ['Hüterin der Sterne', 'Der graue Arzt', 'Stimme des Waldes', 'Sonnenwächter'];
 const TABLES = [['Max', 'Sophie', 'Jonas'], ['Max', 'Sophie'], ['Max', 'Sophie', 'Jonas'], ['Sophie', 'Jonas', 'Mitspieler'], ['Max'], ['Max', 'Jonas', 'Mitspieler'], ['Max', 'Sophie', 'Jonas']];
 
 // Feste Zahlenfolge, damit die Vorschau immer gleich aussieht
-let seed = 134623;
+let seed = 0;
 const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const between = (a, b) => a + Math.floor(random() * (b - a + 1));
+const total = list => list.reduce((n, x) => n + x, 0);
 
-const LAST = Date.UTC(2026, 11, 27, 19, 30);
-let games = Array.from({ length: 62 }, (_, i) => {
-  const won = random() < .4, others = TABLES[i % TABLES.length];
+/** Ein Spiel Zug um Zug, bis nur einer übrig ist. Alle Zahlen der Vorschau kommen aus diesen Treffern. */
+function play(i, last) {
+  const others = TABLES[i % TABLES.length], all = ['Lena', ...others], life = Object.fromEntries(all.map(p => [p, 40])), curve = Object.fromEntries(all.map(p => [p, [40]]));
+  const commander = COMMANDERS[[0, 1, 0, 2, 0, 1, 3, 0, 2, 1][i % 10]], early = commander === COMMANDERS[1], hits = [], out = [];
+  for (let round = 1; all.filter(p => life[p] > 0).length > 1; round++) {
+    for (const from of all) {
+      const targets = all.filter(p => p !== from && life[p] > 0);
+      if (life[from] <= 0 || !targets.length || random() < .3) continue;
+      const peak = from === 'Lena' ? (early ? 5 : 8) : 7, power = Math.max(1, 13 - Math.abs(round - peak) * 1.6) + (from === 'Lena' && commander === COMMANDERS[0] ? 3 : 0);
+      const to = targets[between(0, targets.length - 1)], amount = Math.min(life[to], between(1, Math.round(power + round / 2)));
+      hits.push({ round, from, to, amount });
+      life[to] -= amount;
+      if (life[to] <= 0) out.push({ name: to, round, by: from });
+    }
+    if (random() < .3) { const p = all.filter(x => life[x] > 0)[0]; life[p] += 3; }
+    for (const p of all) curve[p].push(Math.max(0, life[p]));
+  }
+  const winner = all.find(p => life[p] > 0), rounds = curve.Lena.length - 1, sum = f => total(hits.filter(f).map(x => x.amount));
   return {
-    id: 'g' + i, startedAt: new Date(LAST - i * 5.8 * DAY - between(0, 3) * 3600000).toISOString(), seconds: between(55, 110) * 60, rounds: between(6, 12), players: others.length + 1,
-    commander: COMMANDERS[[0, 1, 0, 2, 0, 1, 3, 0, 2, 1][i % 10]], won, others, kills: won ? between(1, others.length) : between(0, 1), dealt: between(won ? 30 : 14, won ? 48 : 38), taken: between(won ? 12 : 28, 40),
+    id: 'g' + i, startedAt: new Date(last - i * 5.8 * DAY - (i % 4) * 3600000).toISOString(), seconds: (18 + rounds * 7 + i % 9) * 60, rounds, players: all.length, commander, won: winner === 'Lena', winner, others,
+    kills: out.filter(x => x.by === 'Lena').length, dealt: sum(x => x.from === 'Lena'), taken: sum(x => x.to === 'Lena'), hits, out, curve, minLife: Math.min(...curve.Lena.slice(0, (out.find(x => x.name === 'Lena')?.round ?? rounds) + 1)),
   };
-});
+}
+const LAST = Date.UTC(2026, 11, 27, 19, 30);
+seed = 29308219;
+let games = Array.from({ length: 62 }, (_, i) => play(i, LAST));
 let pending = [
   { id: 'p1', host: 'Sophie', startedAt: '2026-12-28T18:40:00Z', others: ['Max'] },
   { id: 'p2', host: 'Max', startedAt: '2026-12-22T19:10:00Z', others: ['Jonas', 'Sophie'] },
 ];
+const FEATURES = ['home', 'year', 'commanders', 'rivals', 'profile'];
+const COSTS = ['{2}{W}{U}', '{3}{B}{G}', '{1}{G}{W}', '{3}{R}{W}'], card = name => ({ name, mana: COSTS[COMMANDERS.indexOf(name)] ?? '', image: null });
+let version = 1, base = Object.fromEntries(['name', 'card', 'picture', 'dim', 'field', 'text', 'chip', 'chipText', 'counters', 'styles'].map(k => [k, 'v1']));
 let me = {
-  name: 'Lena', commander: COMMANDERS[0], colors: { field: '#5E1A2B', text: '#F2C14E', chip: '#2B0B14', chipText: '#F8F1DF' },
+  name: 'Lena', commander: COMMANDERS[0], colors: { field: '#5E1A2B', text: '#F2C14E', chip: null, chipText: null }, features: FEATURES,
+  profile: { commander: card(COMMANDERS[0]), partner: null, cardAsBackground: true, dim: .55, counters: ['Poison', 'Energy', 'Experience', 'Tax', 'Treasure', 'Radiation', 'Storm', 'Initiative'],
+    styles: [{ id: 's1', name: 'Mitternacht', commander: COMMANDERS[1], partner: null, cardAsBackground: true, dim: .6, image: null, colors: { field: '#12283F', text: '#9FD8E8', chip: '#0A1622', chipText: null } }] },
   session: { device: 'Windows', browser: 'Firefox', createdAt: '2026-12-29T18:42:00Z', expiresAt: '2027-01-28T18:42:00Z' },
 };
+let cards = COMMANDERS.map((name, i) => ({ ...card(name), favorite: i === 0, partner: null, lastUsed: '2026-12-27T19:30:00Z' }));
+const full = () => ({ ...me, base });
+const touch = (...keys) => { version++; base = { ...base, ...Object.fromEntries(keys.map(k => [k, 'v' + version])) }; };
 
 const year = g => Number(g.startedAt.slice(0, 4));
 function tally(list, key) {
@@ -57,22 +84,78 @@ function answer({ gameId, accept }) {
   pending = pending.filter(p => p !== game);
   if (game && accept) {
     const others = [game.host, ...game.others];
-    games = [{ id: game.id, startedAt: game.startedAt, seconds: 4980, rounds: 9, players: others.length + 1, commander: COMMANDERS[0], won: false, others, kills: 1, dealt: 27, taken: 40 }, ...games]
+    games = [{ id: game.id, startedAt: game.startedAt, seconds: 4980, rounds: 9, players: others.length + 1, commander: COMMANDERS[0], won: false, winner: game.host, others, kills: 1, dealt: 27, taken: 40, minLife: 0 }, ...games]
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
   }
   return { ok: true };
 }
 
+// ── Große Seiten, gerechnet aus denselben Spielen ───────────────────────
+const YEAR = 2026, mine = () => games.filter(g => year(g) === YEAR), won = list => list.filter(g => g.won).length;
+const person = name => ({ id: 'v-' + name.toLowerCase(), name, color: { Max: '#17396F', Sophie: '#16503A', Jonas: '#46296B' }[name] ?? null, image: null });
+const top = (list, key) => tally(list, key).filter(r => r.key)[0] ?? null;
+const against = name => games.filter(g => g.others.includes(name));
+const versus = name => { const list = against(name); return { person: person(name), games: list.length, wins: won(list), theirWins: list.filter(g => g.winner === name).length }; };
+const FRIENDS = ['Max', 'Sophie', 'Jonas'], hitsOf = (list, from, to) => total(list.flatMap(g => g.hits ?? []).filter(x => x.from === from && x.to === to).map(x => x.amount));
+const topRival = () => FRIENDS.map(versus).sort((a, b) => b.games - a.games)[0];
+
+function homeData() {
+  const g = games[0], list = mine(), c = top(list, x => x.commander), low = g?.curve ? g.curve.Lena.reduce((m, life, round) => round && life < m.life ? { round, life } : m, { round: 0, life: 99 }) : null;
+  return { me: { name: me.name, color: me.colors.field, image: null }, pending: { games: pending }, year: { year: YEAR, games: list.length, wins: won(list) }, rival: topRival(), commander: { name: c.key, games: c.games, wins: c.wins, image: null }, night: null,
+    last: { ...slim(g), image: null, curve: g.curve?.Lena ?? null, low, headline: g.won ? (g.minLife <= 10 ? { kind: 'comeback', life: g.minLife } : { kind: 'win' }) : { kind: 'loss' } } };
+}
+function yearData() {
+  const list = mine(), sum = k => list.reduce((n, g) => n + g[k], 0), months = Array.from({ length: 12 }, (_, i) => { const m = list.filter(g => new Date(g.startedAt).getUTCMonth() === i); return { month: i + 1, games: m.length, wins: won(m) }; });
+  const c = top(list, g => g.commander), longest = list.reduce((a, b) => b.seconds > a.seconds ? b : a), back = list.filter(g => g.won && g.minLife <= 10).sort((a, b) => a.minLife - b.minLife)[0], n = FRIENDS.map(versus).sort((a, b) => b.theirWins - a.theirWins)[0];
+  return { year: YEAR, years: [YEAR], name: me.name, games: list.length, wins: won(list), seconds: sum('seconds'), rounds: sum('rounds'), kills: sum('kills'), damageDealt: sum('dealt'), damageTaken: sum('taken'), bestStreak: stats({ year: YEAR }).bestStreak,
+    commander: { name: c.key, games: c.games, wins: c.wins, image: null }, nemesis: n, longest: { id: longest.id, seconds: longest.seconds, startedAt: longest.startedAt }, averageSeconds: Math.round(sum('seconds') / list.length),
+    comeback: back ? { id: back.id, life: back.minLife, startedAt: back.startedAt } : null, biggestHit: null, months, bestMonth: [...months].sort((a, b) => b.wins - a.wins || b.games - a.games)[0].month };
+}
+const commanderList = () => ({ commanders: tally(games, g => g.commander).map(r => ({ name: r.key, games: r.games, wins: r.wins, lastPlayed: games.find(g => g.commander === r.key).startedAt, image: null })) });
+function commanderData({ name }) {
+  const list = games.filter(g => g.commander === name), longest = Math.max(...list.map(g => g.rounds)), damage = [];
+  for (let round = 1; round <= Math.min(20, longest); round++) { const long = list.filter(g => g.rounds >= round); if (long.length < Math.max(2, list.length / 4)) break; damage.push({ round, games: long.length, average: total(long.flatMap(g => g.hits ?? []).filter(x => x.from === 'Lena' && x.round === round).map(x => x.amount)) / long.length }); }
+  return { name, games: list.length, wins: won(list), image: null, averageSeconds: Math.round(list.reduce((n, g) => n + g.seconds, 0) / list.length), kills: list.reduce((n, g) => n + g.kills, 0), lastTen: list.slice(0, 10).reverse().map(g => g.won), tables: named(tally(list, g => g.players), 'players'),
+    opponents: FRIENDS.map(f => { const l = list.filter(g => g.others.includes(f)); return { person: person(f), games: l.length, wins: won(l) }; }).filter(o => o.games), damage, strongRound: damage.length ? damage.reduce((a, b) => b.average > a.average ? b : a).round : null };
+}
+function rivalsData() {
+  const known = games.filter(g => g.hits);
+  return { me: { name: me.name, color: me.colors.field, image: null }, rivals: FRIENDS.map(f => { const list = known.filter(g => g.others.includes(f)), out = (who, by) => list.filter(g => g.out.some(o => o.name === who && o.by === by)).length, best = (a, b) => Math.max(0, ...list.flatMap(g => g.hits).filter(x => x.from === a && x.to === b).map(x => x.amount));
+    return { ...versus(f), damageDealt: hitsOf(list, 'Lena', f), damageTaken: hitsOf(list, f, 'Lena'), knockouts: { yours: out(f, 'Lena'), theirs: out('Lena', f), games: list.length }, biggestHit: { yours: best('Lena', f), theirs: best(f, 'Lena') }, lastWinners: list.slice(0, 5).map(g => g.winner) }; }).sort((a, b) => b.games - a.games),
+    between: [['Max', 'Sophie'], ['Max', 'Jonas'], ['Sophie', 'Jonas']].map(([a, b]) => { const list = known.filter(g => g.others.includes(a) && g.others.includes(b)); return { a: person(a).id, b: person(b).id, games: list.length, damageAB: hitsOf(list, a, b), damageBA: hitsOf(list, b, a), winsA: list.filter(g => g.winner === a).length, winsB: list.filter(g => g.winner === b).length }; }) };
+}
+
+// ── Profil ──────────────────────────────────────────────────────────────
+const pick = p => p === null ? null : card(p.history ?? 'Neue Karte');
+function saveProfile({ name, colors, commander, partner, cardAsBackground, dim, counters }) {
+  const p = { ...me.profile };
+  if (commander) { p.commander = pick(commander); p.partner = cards.find(c => c.name === p.commander.name)?.partner ?? null; p.cardAsBackground = true; touch('card', 'picture'); }
+  if (partner !== undefined) { p.partner = pick(partner); cards = cards.map(c => c.name === p.commander.name ? { ...c, partner: p.partner } : c); touch('card'); }
+  if (cardAsBackground !== undefined) { p.cardAsBackground = cardAsBackground; touch('picture'); }
+  if (dim !== undefined) { p.dim = dim; touch('dim'); }
+  if (counters) { p.counters = counters; touch('counters'); }
+  if (name) touch('name');
+  if (colors) touch(...Object.keys(colors));
+  me = { ...me, name: name ?? me.name, commander: p.commander?.name ?? null, colors: { ...me.colors, ...colors }, profile: p };
+  return full();
+}
+function saveStyle({ name }) { const p = me.profile; me = { ...me, profile: { ...p, styles: [...p.styles, { id: 's' + ++version, name, commander: p.commander?.name ?? null, partner: p.partner?.name ?? null, cardAsBackground: p.cardAsBackground, dim: p.dim, image: null, colors: me.colors }] } }; touch('styles'); return full(); }
+function applyStyle({ id }) { const s = me.profile.styles.find(x => x.id === id); me = { ...me, colors: s.colors, profile: { ...me.profile, commander: s.commander ? card(s.commander) : null, partner: s.partner ? card(s.partner) : me.profile.partner, cardAsBackground: s.cardAsBackground, dim: s.dim } }; touch('card', 'picture', 'dim', 'field', 'text', 'chip', 'chipText'); return full(); }
+
+// Was die Liste zeigt; der Rest bleibt zum Rechnen hier
+const slim = ({ id, startedAt, seconds, rounds, players, commander, won: win, others }) => ({ id, startedAt, seconds, rounds, players, commander, won: win, others });
+
 const actions = {
-  me: () => me,
+  me: full, home: homeData, year: yearData, commanders: commanderList, commander: commanderData, rivals: rivalsData,
+  cards: () => ({ cards }), favorite: ({ name, on }) => { cards = cards.map(c => c.name === name ? { ...c, favorite: on } : c); return { ok: true }; },
+  saveProfile, saveStyle, applyStyle, deleteStyle: ({ id }) => { me = { ...me, profile: { ...me.profile, styles: me.profile.styles.filter(s => s.id !== id) } }; touch('styles'); return full(); },
   stats,
   games: ({ before, limit = 20 }) => {
     const rest = games.filter(g => !before || g.startedAt < before), page = rest.slice(0, limit);
-    return { games: page, next: rest.length > limit ? page.at(-1).startedAt : null };
+    return { games: page.map(slim), next: rest.length > limit ? page.at(-1).startedAt : null };
   },
   pending: () => ({ games: pending }),
   answer,
-  saveProfile: ({ name, colors }) => (me = { ...me, name: name ?? me.name, colors: { ...me.colors, ...colors } }),
   logout: () => ({ ok: true }),
 };
 export const previewCall = async (action, data) => structuredClone(actions[action](data));
