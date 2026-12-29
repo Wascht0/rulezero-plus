@@ -5,7 +5,7 @@ export const PREVIEW = !CONFIG.api;
 const KEY = 'portal.session';
 
 export class ApiError extends Error {
-  constructor(code) { super(code); this.code = code; }
+  constructor(code, set = null) { super(code); this.code = code; this.set = set; }
 }
 
 // ── Sitzung: nur im Tab, dauerhaft nur mit „angemeldet bleiben“ ─────────
@@ -42,7 +42,7 @@ export async function call(action, data = {}) {
     throw new ApiError('offline');
   }
   if (response.ok && body && !body.error) return body;
-  throw new ApiError(typeof body?.error === 'string' ? body.error : 'server_error');
+  throw new ApiError(typeof body?.error === 'string' ? body.error : 'server_error', body?.set ?? null);   // bei „conflict“ der Stand vom Server
 }
 
 // ── Kopplung ────────────────────────────────────────────────────────────

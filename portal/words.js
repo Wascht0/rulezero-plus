@@ -183,6 +183,7 @@ export const WORDS = {
     RuleCond_MaxPerRound: "höchstens {0}-mal je Runde",
     RuleCond_OnlyLast: "nur für den Letzten nach Punkten",
     RuleCond_OnlyLeader: "nur für den Führenden nach Punkten",
+    Sets_TwiceTitle: "Beide Fassungen sind da",
   },
   en: {
     Profile_Cancel: "Cancel",
@@ -367,5 +368,6 @@ export const WORDS = {
     RuleCond_MaxPerRound: "up to {0} times per round",
     RuleCond_OnlyLast: "only for whoever is last on points",
     RuleCond_OnlyLeader: "only for whoever leads on points",
+    Sets_TwiceTitle: "Both versions are here",
   },
 };

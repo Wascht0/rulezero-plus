@@ -178,9 +178,9 @@ function trial({ rules, custom }) {
     rules: rows.map(r => ({ ...r, share: moved ? Math.round(100 * Math.abs(r.total) / moved) : 0 })).sort((x, y) => y.share - x.share), unknown: [...rules.filter(r => !count[r.id]).map(r => ({ rule: r.id })), ...custom.map((_, i) => ({ custom: i }))] };
 }
 const sets = {
-  rulesets: () => ({ sets: shelf.map(({ rules, custom, ...s }) => ({ ...s, ruleCount: rules.length + custom.length })) }), ruleset: ({ id }) => found(id), trial,
+  rulesets: () => ({ synced: '2026-12-29T20:00:00Z', sets: shelf.map(({ rules, custom, ...s }) => ({ ...s, ruleCount: rules.length + custom.length })) }), ruleset: ({ id }) => found(id), trial,
   saveRuleset: ({ id, base: known, ...set }) => { const old = id && found(id); if (old && old.version !== known) fail('conflict'); const s = { shared: false, subscribers: 0, readable: true, ...old, ...set, id: id ?? crypto.randomUUID(), version: 'v' + ++version, updatedAt: new Date().toISOString() }; shelf = [s, ...shelf.filter(x => x !== old)]; return s; },
-  shareRuleset: ({ id, on }) => { const s = { ...found(id), shared: on, subscribers: 0, version: 'v' + ++version }; shelf = shelf.map(x => x.id === id ? s : x); return s; }, deleteRuleset: ({ id }) => { shelf = shelf.filter(x => x.id !== id); return { ok: true }; },
+  shareRuleset: ({ id, on }) => { const s = { ...found(id), shared: on, subscribers: 0, version: 'v' + ++version }; shelf = shelf.map(x => x.id === id ? s : x); return s; }, deleteRuleset: ({ id, base: known }) => { if (known && found(id).version !== known) fail('conflict'); shelf = shelf.filter(x => x.id !== id); return { ok: true }; },
 };
 
 // ── Spieleabend: Termine immer kurz nach heute ──────────────────────────

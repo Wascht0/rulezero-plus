@@ -30,7 +30,7 @@ export function setsPage(ctx, all) {
   return [h('div', { class: 'shop shelf' }, h('div', { class: 'shop-in' }, h('h1', { tabindex: -1 }, t('workshopWord')), h('p', { class: 'lead' }, t('shopLead')),
     h('div', { class: 'shelf-row' }, h('h2', null, t('Sets_Mine')), h('a', { class: 'cta small-cta', href: '#ruleset/new' }, t('newSet'))),
     all.sets.length ? h('div', { class: 'set-grid' }, all.sets.map(x => plate('#ruleset/' + x.id, x.icon, x.name, x.readable ? count(x.ruleCount) : t('newerApp'), x.shared ? [x.subscribers ? t('subscribed', { n: x.subscribers }) : t('Follow_SharedBadge'), 'gold-badge'] : [t('privateWord'), ''], !x.readable))) : h('p', { class: 'on-wood' }, t('noSets')),
-    h('p', { class: 'on-wood small-note' }, t('phoneOnly')), h('h2', null, t('startFrom')), h('div', { class: 'set-grid' }, CATALOG.presets.map(p => plate('#ruleset/' + p.id, p.icon, say(p.name), say(p.text))))))];
+    !all.synced && h('p', { class: 'on-wood small-note' }, t('phoneOnly')), h('h2', null, t('startFrom')), h('div', { class: 'set-grid' }, CATALOG.presets.map(p => plate('#ruleset/' + p.id, p.icon, say(p.name), say(p.text))))))];
 }
 
 // ── Bearbeiten ──────────────────────────────────────────────────────────
@@ -51,10 +51,21 @@ function blank(trigger, more = {}) {
   return { name: '', trigger, points: x?.points ?? 3, penalty: !!x?.penalty, threshold: x?.threshold ? x.threshold.first : null, count: x?.count ? x.count.first : null, fromRound: null, maxPerGame: null, maxPerRound: null, onlyFor: null, ...more };
 }
 
+/** Löschen gilt überall. Hat ein anderes Gerät es inzwischen geändert, bleibt es: `changedSince` bekommt den neuen Stand. */
+async function discard(ctx, set, changedSince) {
+  if (!await confirm(words('Sets_DeleteUnsaved', set.name), t(set.subscribers ? 'deleteSetSubs' : 'deleteSetText', { n: set.subscribers }), t('Sets_Delete'), true)) return;
+  try { await call('deleteRuleset', { id: set.id, base: set.version }); }
+  catch (e) {
+    if (e.code === 'conflict') { if (e.set) ctx.put('ruleset', { id: set.id }, e.set); return changedSince(e.set); }
+    if (e.code !== 'not_found') return ctx.error(e);   // schon anderswo gelöscht: auch gut
+  }
+  ctx.drop('rulesets', 'ruleset'); draft = null; ctx.toast(t('wasDeleted')); location.hash = '#rulesets';
+}
+
 export function setPage(ctx, data, key = 'new') {
-  if (data && !data.readable) return [h('div', { class: 'card empty' }, h('h1', { tabindex: -1 }, data.name), h('p', null, t('newerApp')))];
+  if (data && !data.readable && !(draft?.key === key && changed())) { draft = null; return [h('div', { class: 'card empty' }, h('h1', { tabindex: -1 }, data.name), h('p', null, t('newerApp')), h('a', { class: 'button-like', href: '#rulesets' }, t('rulesetsNav')), h('button', { class: 'danger', onclick: () => discard(ctx, data, ctx.redraw) }, t('deleteSet')))]; }
   if (!draft || draft.key !== key || data && !changed()) { const now = data ? content(data) : begin(key); if (data || draft?.key !== key) draft = { key, id: data?.id ?? null, version: data?.version, shared: !!data?.shared, subscribers: data?.subscribers ?? 0, saved: now, now: copy(now), before: [] }; }
-  const d = draft; let result = null, timer = null, turn = 0;
+  const d = draft, stale = h('p', { class: 'stale', role: 'status', hidden: !data || !d.id || data.version === d.version }, t('staleHint')); let result = null, timer = null, turn = 0;
   const plates = h('div'), side = h('section', { class: 'trial', 'aria-live': 'polite' }), paper = h('div', { class: 'paper' }), share = h('div', { class: 'share-box' }), save = h('button', { class: 'cta', onclick: () => store() }), undo = round('ui_undo.svg', t('Sets_Undo'), () => { d.now = d.before.pop(); name.value = d.now.name; paint(); });
   const name = h('input', { type: 'text', class: 'set-name', maxlength: 40, value: d.now.name, 'aria-label': t('nameOfSet'), spellcheck: 'false', autocomplete: 'off', oninput: () => { d.now.name = name.value; bar(); drawPaper(); } });
   const icon = h('button', { class: 'set-icon head-icon', 'aria-label': t('Sets_Icon'), title: t('Sets_Icon'), onclick: async () => { const pick = await chooseIcon(d.now.icon); if (pick) step(() => { d.now.icon = pick; }); } });
@@ -138,41 +149,62 @@ export function setPage(ctx, data, key = 'new') {
     box.checked = d.shared;
     share.replaceChildren(h('div', { class: 'stay' }, box, h('div', null, h('label', { for: 'share-set' }, t('Follow_Share')), h('p', { class: 'small' }, t(open ? 'saveFirst' : d.shared ? 'sharedHint' : 'privateHint')))));
   }
-  async function send(action, what) {
+  async function send(action, what, fresh) {
     try {
       const now = await call(action, what);
       if (draft !== d) return true;
-      Object.assign(d, { id: now.id, version: now.version, shared: now.shared, subscribers: now.subscribers, saved: content(now), now: content(now), before: [] });
-      ctx.put('ruleset', { id: now.id }, now); ctx.drop('rulesets');
-      if (d.key !== now.id) { d.key = now.id; if (location.hash.startsWith('#ruleset/')) history.replaceState(null, '', '#ruleset/' + now.id); ctx.moved(); }
-      name.value = d.now.name; paint();
+      take(now);
+      if (now.revived) { await isBack(now.name); return 'kept'; }
       return true;
     } catch (e) {
       if (ctx.ended(e)) return false;
-      if (e.code === 'conflict') await conflict(); else ctx.toast(errorText(e.code)); 
+      if (action === 'saveRuleset' && d.id && e.code === 'conflict') { const kept = await keepBoth(e.set); if (draft === d) bar(); return kept && 'kept'; }
+      if (action === 'saveRuleset' && d.id && !fresh && e.code === 'not_found') { const { id, base, ...all } = what; const saved = await send(action, all, true); if (saved === true) await isBack(all.name); return saved && 'kept'; }
+      if (e.code === 'conflict') await refresh(e.set); else ctx.toast(errorText(e.code));
       bar();
       return false;
     }
   }
-  /** Anderswo geändert: nichts überschreiben. Die eigene Fassung lässt sich als neues Set behalten. */
-  async function conflict() {
-    const mine = copy(d.now), what = await menu(t('changedElsewhere'), [[words('Sets_OldCopyName', mine.name) + ': ' + t('saveSet'), 'copy'], [t('Sets_Discard'), 'drop', true]], t('Sets_KeepEditing'));
-    if (!what) return;
-    try { const now = await call('ruleset', { id: d.id }); ctx.put('ruleset', { id: d.id }, now); if (what === 'copy') await call('saveRuleset', { ...mine, name: words('Sets_OldCopyName', mine.name).slice(0, 40) }); ctx.drop('rulesets'); Object.assign(d, { version: now.version, shared: now.shared, subscribers: now.subscribers, saved: content(now), now: content(now), before: [] }); name.value = d.now.name; paint(); } catch (e) { ctx.error(e); }
+  /** Holt den Stand vom Server in den Entwurf. */
+  function take(now) {
+    Object.assign(d, { id: now.id, version: now.version, shared: now.shared, subscribers: now.subscribers, saved: content(now), now: content(now), before: [] });
+    ctx.put('ruleset', { id: now.id }, now); ctx.drop('rulesets');
+    if (d.key !== now.id) { d.key = now.id; if (location.hash.startsWith('#ruleset/')) history.replaceState(null, '', '#ruleset/' + now.id); ctx.moved(); }
+    if (draft === d) { name.value = d.now.name; stale.hidden = true; paint(); }
   }
+  /** Zeigt den Stand vom Server. Kommt er aus einer neueren App, ist er hier nicht zu bearbeiten. */
+  function show(now) {
+    if (now.readable) return take(now);
+    ctx.put('ruleset', { id: now.id }, now); ctx.drop('rulesets'); draft = null; ctx.redraw();
+  }
+  const told = (title, text, more) => ask(close => [h('h2', null, t(title)), h('p', { class: 'muted' }, text), more?.(close), h('button', { class: 'gold', onclick: () => close() }, t('done'))]);
+  /** Anderswo geändert: Beide Fassungen bleiben. Zuerst die eigene als „Name (vom Portal)“ sichern, dann die andere zeigen. */
+  async function keepBoth(theirs) {
+    const mine = copy(d.now), tail = t('fromPortal'), bare = mine.name.endsWith(tail) ? mine.name.slice(0, -tail.length).trimEnd() : mine.name, title = bare.slice(0, 40 - tail.length - 1).trimEnd() + ' ' + tail;
+    let own;
+    try { own = await call('saveRuleset', { ...mine, name: title }); } catch (e) { ctx.error(e); return false; }   // der Entwurf bleibt offen, nichts geht verloren
+    try { show(theirs ?? await call('ruleset', { id: d.id })); } catch { take(own); }
+    ctx.drop('rulesets');
+    if (await told('Sets_TwiceTitle', t('twiceText', { name: mine.name, copy: title }), close => h('button', { onclick: () => close('own') }, t('openOwn'))) === 'own') location.hash = '#ruleset/' + own.id;
+    return true;
+  }
+  /** Anderswo gelöscht: Die Änderung gewinnt, das Set ist wieder da. */
+  const isBack = name => told('goneTitle', t('goneText', { name }));
+  /** Freigeben oder Löschen auf veraltetem Stand: nichts tun, den neuen zeigen. */
+  async function refresh(theirs) { try { show(theirs ?? await call('ruleset', { id: d.id })); ctx.toast(t('changedElsewhere')); } catch (e) { ctx.error(e); } }
   async function store() {
     d.now.name = d.now.name.trim();
     if (!d.now.name) { ctx.toast(errorText('name_empty')); name.focus(); return false; }
     save.disabled = true;
     const done = await send('saveRuleset', { ...(d.id ? { id: d.id, base: d.version } : {}), ...d.now });
-    if (done) ctx.toast(t(PREVIEW ? 'savedPreview' : 'Sets_Saved'));
-    return done;
+    if (done === true) ctx.toast(t(PREVIEW ? 'savedPreview' : 'Sets_Saved'));
+    return !!done;
   }
-  const remove = async () => { if (!await confirm(words('Sets_DeleteUnsaved', d.now.name), t(d.subscribers ? 'deleteSetSubs' : 'deleteSetText', { n: d.subscribers }), t('Sets_Delete'), true)) return; try { await call('deleteRuleset', { id: d.id }); ctx.drop('rulesets', 'ruleset'); draft = null; ctx.toast(t('wasDeleted')); location.hash = '#rulesets'; } catch (e) { ctx.error(e); } };
+  const remove = () => discard(ctx, { ...d, name: d.now.name }, refresh);
   ctx.leave(async () => { const what = await menu(t('Sets_LeaveTitle'), [[t('saveSet'), 'keep'], [t('Sets_Discard'), 'drop', true]], t('Sets_KeepEditing')); if (what === 'drop') { draft = null; return true; } return what === 'keep' && await store(); }, changed, hash => hash === '#ruleset/' + d.key);
 
   queueMicrotask(paint);
-  return [h('div', { class: 'bench-page' }, h('section', { class: 'shop bench' }, h('a', { class: 'back', href: '#rulesets' }, image('ui_back.svg', 20), t('rulesetsNav')), h('div', { class: 'set-head' }, icon, h('h1', { tabindex: -1, class: 'hidden' }, d.now.name), name, undo), h('p', { class: 'on-wood' }, t('dragHint')), plates, h('button', { class: 'add-plate', onclick: add }, image('ui_plus.svg', 24), t('Sets_AddRule')), h('div', { class: 'bench-foot' }, save, share, gone)),
+  return [h('div', { class: 'bench-page' }, h('section', { class: 'shop bench' }, h('a', { class: 'back', href: '#rulesets' }, image('ui_back.svg', 20), t('rulesetsNav')), h('div', { class: 'set-head' }, icon, h('h1', { tabindex: -1, class: 'hidden' }, d.now.name), name, undo), stale, h('p', { class: 'on-wood' }, t('dragHint')), plates, h('button', { class: 'add-plate', onclick: add }, image('ui_plus.svg', 24), t('Sets_AddRule')), h('div', { class: 'bench-foot' }, save, share, gone)),
     h('div', { class: 'bench-side' }, side, h('section', { class: 'print-side' }, paper, h('button', { class: 'ghost', onclick: () => print(d.now) }, t('cheat')), h('small', { class: 'muted' }, t('cheatHint')))))];
 }
 

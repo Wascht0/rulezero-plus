@@ -17,7 +17,7 @@ const PAGES = {
   rulesets: { needs: 'rulesets', wide: true }, ruleset: { needs: 'rulesets', under: 'rulesets', wide: true }, nights: { needs: 'nights', wide: true }, night: { needs: 'nights', under: 'nights', wide: true }, more: {},
   profile: {}, look: { needs: 'profile', under: 'profile' }, colors: { needs: 'profile', under: 'profile' }, cards: { needs: 'profile', under: 'profile' },
 };
-const MENU = [['start', 'start'], ['games', 'gamesNav'], ['rivals', 'rivals'], ['commanders', 'commandersNav'], ['year', 'yearNav'], ['rulesets', 'rulesetsNav'], ['nights', 'nightsNav']], LATE = ['rivals', 'commanders', 'year'], PARTS = ['field', 'text', 'chip', 'chipText'], MAX_NAME = 40;
+const MENU = [['start', 'start'], ['games', 'gamesNav'], ['rivals', 'rivals'], ['commanders', 'commandersNav'], ['year', 'yearNav'], ['rulesets', 'rulesetsNav'], ['nights', 'nightsNav']], LATE = ['rivals', 'commanders', 'year'], RETURN = ['start', 'games', 'rulesets', 'ruleset', 'nights', 'night', 'profile', 'look'], PARTS = ['field', 'text', 'chip', 'chipText'], MAX_NAME = 40;
 const app = document.getElementById('app'), toastBox = document.getElementById('toast');
 const cache = new Map();                      // Aktion und Auswahl → Antwort
 let signedIn = false, view = 'start', args = [], guard = null, turn = 0, main, filter = {}, draft = null, list = null, note = null, foreignCode = false, toastTimer, here = '';
@@ -144,6 +144,7 @@ async function open(focus = true) {
     if (JSON.stringify(fresh) !== before && !(view === 'profile' && before && !can('profile') && dirty()) && !document.querySelector('dialog[open]')) paint();
   } catch (e) {
     if (!current() || ended(e)) return;
+    if (before && view === 'ruleset' && e.code === 'not_found' && !guard?.unsaved()) { ctx.drop('rulesets', 'ruleset'); location.hash = '#rulesets'; }   // am Handy gelöscht
     if (before) toast(errorText(e.code));
     else put(trouble(e, () => open(false)));
   } finally {
@@ -452,6 +453,12 @@ else {
       if (location.hash !== to) { location.hash = to; return; }
     }
     open();
+  });
+  // Zurück auf der Seite: Am Handy kann sich inzwischen etwas geändert haben. Nur neu zeichnen, wenn es so ist; Ungespeichertes bleibt
+  let left = 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { left = Date.now(); return; }
+    if (signedIn && !PREVIEW && RETURN.includes(view) && Date.now() - left > 3000 && !document.querySelector('dialog[open]')) open(false);
   });
   addEventListener('beforeunload', e => { if (signedIn && (dirty() || colorsDirty() || guard?.unsaved())) e.preventDefault(); });
   // In einem anderen Tab abgemeldet
