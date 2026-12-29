@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Nur eigene Dateien. connect-src: 'none' = Vorschau; zum Einschalten den Server aus config.js eintragen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0a0f1e">
+<title>Portal</title>
+<link rel="icon" href="logo.png">
+<link rel="preload" href="fonts/text.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/title.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<noscript><p class="noscript">Diese Seite braucht JavaScript.<br><span lang="en">This page needs JavaScript.</span></p></noscript>
+<div id="app"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

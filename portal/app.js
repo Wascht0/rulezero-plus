@@ -1,0 +1,318 @@
+import { CONFIG } from './config.js';
+import { call, dropSession, hasSession, PREVIEW } from './api.js';
+import { damageLines, legend, monthBars, ring } from './charts.js';
+import { isColor, shown, STANDARD } from './colors.js';
+import { h, icon } from './dom.js';
+import { loginView, stopLogin } from './login.js';
+import { clock, day, errorText, language, number, people, percent, person, setLanguage, t } from './text.js';
+
+const VIEWS = ['start', 'stats', 'profile'], PARTS = ['field', 'text', 'chip', 'chipText'], MAX_NAME = 40;
+const app = document.getElementById('app'), toastBox = document.getElementById('toast');
+const cache = new Map();                      // Aktion und Auswahl → Antwort
+let signedIn = false, view = 'start', turn = 0, main, filter = {}, draft = null, list = null, note = null, foreignCode = false, toastTimer;
+
+// ── Rahmen ──────────────────────────────────────────────────────────────
+const brand = () => h('a', { class: 'brand', href: '#start' }, h('img', { src: 'logo.png', alt: '', width: 40, height: 40 }), CONFIG.name);
+const languageButton = () => h('button', { class: 'plain', lang: language() === 'de' ? 'en' : 'de', onclick: () => { setLanguage(language() === 'de' ? 'en' : 'de'); toastBox.className = ''; draw(); } }, language() === 'de' ? 'English' : 'Deutsch');
+const footer = () => {
+  const german = language() === 'de';
+  return h('footer', null, h('a', { href: german ? '../support.html' : '../support-en.html' }, t('help')), h('a', { href: german ? '../datenschutz.html' : '../privacy.html' }, t('privacy')), h('a', { href: '../impressum.html' }, t('imprint')), signedIn && languageButton());
+};
+const navigation = () => h('nav', { 'aria-label': t('nav') }, VIEWS.map(v => h('a', { href: '#' + v, 'data-view': v }, icon(v), h('span', null, t(v)))));
+
+function draw() {
+  document.documentElement.lang = language();
+  main = h('main', { id: 'main' });
+  app.className = signedIn ? 'inside' : 'outside';
+  app.replaceChildren(...[
+    PREVIEW && h('p', { class: 'preview' }, t('previewBanner')),
+    h('header', null, brand(), signedIn && navigation(), signedIn ? h('button', { class: 'out', onclick: logout }, t('logout')) : languageButton()),
+    main, footer()].filter(Boolean));
+  open(false);
+}
+
+function toast(text) {
+  clearTimeout(toastTimer);
+  toastBox.textContent = text;
+  toastBox.className = 'on';
+  toastTimer = setTimeout(() => { toastBox.className = ''; }, 5000);
+}
+
+const title = text => { document.title = `${text} – ${CONFIG.name}`; };
+function put(...content) { main.replaceChildren(...content); main.classList.remove('busy'); }
+
+// ── Wechseln und Laden ──────────────────────────────────────────────────
+const stats = f => ['stats', f];
+const NEEDS = {
+  start: () => [['me', {}], stats({}), ['pending', {}], ['games', { limit: 5 }]],
+  games: () => [],
+  stats: () => [stats(filter)],
+  profile: () => [['me', {}]],
+};
+const key = ([action, data]) => action + JSON.stringify(data);
+
+/** Zeigt sofort, was schon da ist, und zeichnet nur neu, wenn sich etwas geändert hat. */
+async function open(focus = true) {
+  const mine = ++turn, current = () => mine === turn;
+  stopLogin();
+  if (location.hash.startsWith('#c=')) {   // fremder Code aus der Kamera: sofort aus der Adresse, nie benutzen
+    history.replaceState(null, '', location.pathname);
+    foreignCode = true;
+  } else if (location.hash) foreignCode = false;
+  if (foreignCode) return scanInApp();
+  if (!signedIn) return outside(focus);
+  const wanted = location.hash.slice(1);
+  view = wanted === 'games' || VIEWS.includes(wanted) ? wanted : 'start';
+  title(t(view === 'games' ? 'all' : view));
+  for (const link of app.querySelectorAll('nav a')) link.dataset.view === (view === 'games' ? 'start' : view) ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current');
+
+  const needs = NEEDS[view](), have = () => needs.map(n => cache.get(key(n)));
+  const paint = () => {
+    const chosen = document.activeElement?.closest('.filters') && document.activeElement.getAttribute('aria-label');
+    put(...BUILD[view](...have()));
+    if (chosen) main.querySelector(`.filters [aria-label="${CSS.escape(chosen)}"]`)?.focus({ preventScroll: true });
+    if (focus) main.querySelector('h1')?.focus({ preventScroll: true }); focus = false;
+  };
+  if (focus) scrollTo(0, 0);
+  let before = null, waiting = null;
+  if (have().every(Boolean)) { paint(); before = JSON.stringify(have()); if (view === 'games') { if (!list) moreGames(); return; } }
+  else waiting = setTimeout(() => { if (!current()) return; if (main.childElementCount && view === 'stats' && main.querySelector('.filters')) main.classList.add('busy'); else put(h('p', { class: 'loading', role: 'status' }, t('loading'))); }, 250);
+  try {
+    const fresh = await Promise.all(needs.map(([action, data]) => call(action, data)));
+    if (!current()) return;
+    needs.forEach((n, i) => cache.set(key(n), fresh[i]));
+    if (JSON.stringify(fresh) !== before && !(view === 'profile' && before && dirty())) paint();
+  } catch (e) {
+    if (!current() || ended(e)) return;
+    if (before) toast(errorText(e.code));
+    else put(trouble(e, () => open(false)));
+  } finally {
+    clearTimeout(waiting);
+  }
+}
+
+const trouble = (e, retry) => h('div', { class: 'card empty' }, e.code === 'offline' && icon('offline', 40), h('h1', { tabindex: -1 }, t(e.code === 'offline' ? 'offlineTitle' : 'failTitle')),
+  h('p', null, e.code === 'offline' ? t('offlineText') : errorText(e.code)), h('button', { class: 'gold', onclick: retry }, t('retry')));
+
+/** Anmeldung am Handy beendet oder abgelaufen: zurück zum Anfang, nichts bleibt stehen. */
+function ended(e) {
+  if (e.code !== 'session_invalid') return false;
+  if (signedIn) leave(t('ended'));
+  return true;
+}
+
+function leave(why) {
+  dropSession();
+  signedIn = false;
+  cache.clear();
+  filter = {}; draft = null; list = null; note = why;
+  history.replaceState(null, '', location.pathname);
+  draw();
+}
+
+async function logout() {
+  let reached = true;
+  try { await call('logout'); } catch (e) { reached = e.code === 'session_invalid'; }
+  leave(reached ? null : t('loggedOutOffline'));
+  if (reached) toast(t('loggedOut'));
+}
+
+// ── Draußen ─────────────────────────────────────────────────────────────
+function enter() {
+  signedIn = true;
+  note = null;
+  history.replaceState(null, '', '#start');
+  draw();
+}
+
+function outside(focus) {
+  if (PREVIEW) {
+    title(t('previewTitle'));
+    put(h('div', { class: 'welcome' }, h('img', { src: 'logo.png', alt: '', width: 160, height: 160 }), h('h1', { tabindex: -1 }, t('previewTitle')), h('p', { class: 'lead' }, t('previewLead')),
+      h('button', { class: 'gold big', onclick: enter }, t('previewButton')), h('p', { class: 'small' }, t('previewNote'))));
+  } else {
+    title(t('loginTitle'));
+    put(loginView(note, enter));
+  }
+  if (focus) main.querySelector('h1').focus({ preventScroll: true });
+}
+
+/** Wer den Code mit der Kamera des Handys statt in der App scannt, landet hier. */
+function scanInApp() {
+  title(t('scanTitle'));
+  put(h('div', { class: 'welcome' }, icon('phone', 64), h('h1', { tabindex: -1 }, t('scanTitle')), h('p', { class: 'lead' }, t('scanText')),
+    h('button', { onclick: () => { foreignCode = false; draw(); } }, t('toPage'))));
+}
+
+// ── Bausteine ───────────────────────────────────────────────────────────
+const card = (heading, extra, ...content) => h('section', { class: 'card' }, h('div', { class: 'top' }, h('h2', null, heading), extra), content);
+const tile = (value, label, gold) => h('div', { class: 'card tile' }, h('b', { class: gold && 'gold-text' }, value), h('span', null, label));
+const rounds = n => n === 1 ? t('round1') : t('rounds', { n });
+const nobody = () => h('div', { class: 'card empty' }, h('h2', null, t('noGames')), h('p', null, t('noGamesText')));
+
+const gameRow = g => h('li', null,
+  h('span', { class: g.won ? 'pill won' : 'pill' }, t(g.won ? 'win' : 'loss')),
+  h('div', { class: 'grow' }, h('div', null, g.commander || t('noCommander')), g.others.length > 0 && h('p', { class: 'small' }, t('against', { names: people(g.others) }))),
+  h('div', { class: 'when' }, h('div', null, day(g.startedAt)), h('p', { class: 'small' }, `${rounds(g.rounds)} · ${clock(g.seconds)} ${t('hours')}`)));
+const hasGuests = games => games.some(g => g.others.some(o => o.startsWith('Mitspieler')));
+
+function waitingRow(g) {
+  const row = h('li');
+  const buttons = (...all) => h('div', { class: 'pair-of' }, all);
+  const send = async accept => {
+    for (const b of row.querySelectorAll('button')) b.disabled = true;
+    try {
+      await call('answer', { gameId: g.id, accept });
+      toast(t(accept ? 'accepted' : 'declined'));
+    } catch (e) {
+      if (ended(e)) return;
+      toast(errorText(e.code));
+      if (e.code !== 'not_found') { for (const b of row.querySelectorAll('button')) b.disabled = false; return; }
+    }
+    list = null;
+    const waiting = key(['pending', {}]);
+    cache.set(waiting, { games: cache.get(waiting).games.filter(x => x.id !== g.id) });
+    for (const k of [...cache.keys()]) if (k.startsWith('stats') && k !== key(stats({}))) cache.delete(k);
+    if (view === 'start') open(false);
+  };
+  const ask = () => row.replaceChildren(h('div', { class: 'grow' }, t('sure')), buttons(h('button', { onclick: normal }, t('cancel')), h('button', { class: 'red', onclick: () => send(false) }, t('decline'))));
+  const normal = () => row.replaceChildren(h('span', { class: 'face', 'aria-hidden': 'true' }, [...g.host][0]), h('div', { class: 'grow' }, h('div', null, `${g.host}, ${day(g.startedAt)}`), g.others.length > 0 && h('p', { class: 'small' }, t('with', { names: people(g.others) }))),
+    buttons(h('button', { onclick: ask }, t('decline')), h('button', { class: 'gold', onclick: () => send(true) }, t('accept'))));
+  normal();
+  return row;
+}
+
+const table = (heads, rows) => h('table', null, heads && h('thead', null, h('tr', null, heads.map((x, i) => h('th', { scope: 'col' }, i ? x : h('span', { class: 'hidden' }, x))))),
+  h('tbody', null, rows.map(row => h('tr', null, row.map((x, i) => i ? h('td', null, x) : h('th', { scope: 'row' }, x))))));
+
+// ── Ansichten ───────────────────────────────────────────────────────────
+const BUILD = {
+  start: (me, all, pending, recent) => [
+    h('h1', { tabindex: -1 }, t('hello', { name: me.name })),
+    all.games > 0 && h('div', { class: 'tiles' }, tile(number(all.games), t(all.games === 1 ? 'game1' : 'games')), tile(number(all.wins), t(all.wins === 1 ? 'win1' : 'wins'), true), tile(percent(all.wins, all.games), t('rate'), true), tile(number(all.kills), t('kills')), tile(clock(all.seconds / all.games), t('average'))),
+    h('div', { class: all.games || pending.games.length ? 'columns' : 'columns single' },
+      pending.games.length ? h('div', { class: 'stack first' }, card(pending.games.length === 1 ? t('waiting1') : t('waitingN', { n: pending.games.length }), null, h('p', { class: 'small' }, t('waitingHint')), h('ul', { class: 'rows' }, pending.games.map(waitingRow))),
+        all.games > 0 && card(t('months'), legend([t('wins'), 'won'], [t('losses'), 'lost']), monthBars(all.months)))
+        : all.games > 0 && h('div', { class: 'stack' }, card(t('months'), legend([t('wins'), 'won'], [t('losses'), 'lost']), monthBars(all.months)), h('p', { class: 'small quiet' }, t('nothingWaits'))),
+      recent.games.length ? card(t('recent'), h('a', { href: '#games' }, t('all')), h('ul', { class: 'rows' }, recent.games.map(gameRow)), hasGuests(recent.games) && h('p', { class: 'small foot' }, t('guests'))) : nobody()),
+  ].filter(Boolean),
+
+  games: () => {
+    const rows = h('ul', { class: 'rows' }, list?.games.map(gameRow));
+    return [h('a', { class: 'back', href: '#start' }, icon('back', 20), t('start')), h('h1', { tabindex: -1 }, t('all')),
+      list && !list.games.length ? nobody() : h('section', { class: 'card' }, rows, list?.next && h('button', { class: 'more', onclick: e => { e.target.disabled = true; moreGames(); } }, t('more')), !list && h('p', { class: 'small' }, t('loading')), list && hasGuests(list.games) && h('p', { class: 'small foot' }, t('guests')))];
+  },
+
+  stats: all => {
+    const choose = (name, label, none, options) => h('select', { 'aria-label': label, value: null, onchange: e => { const v = e.target.value; filter = { ...filter }; if (v) filter[name] = name === 'commander' ? v : Number(v); else delete filter[name]; open(false); } },
+      h('option', { value: '' }, none), options.map(([value, text]) => { const o = h('option', { value }, text); o.selected = filter[name] === value; return o; }));
+    const size = n => n >= 2 && n <= 4 ? t('table' + n) : t('tableN', { n });
+    const filtered = Object.keys(filter).length > 0;
+    const head = h('div', { class: 'top' }, h('h1', { tabindex: -1 }, t('statsTitle')), (all.games > 0 || filtered) && h('div', { class: 'filters' },
+      choose('year', t('filterYear'), t('allYears'), all.filters.years.map(y => [y, y])), choose('commander', t('filterCommander'), t('allCommanders'), all.filters.commanders.map(c => [c, c])), choose('players', t('filterTable'), t('allTables'), [2, 3, 4].map(n => [n, size(n)]))));
+    if (!all.games) return [head, h('div', { class: 'grid' }, filtered ? h('div', { class: 'card empty' }, h('h2', null, t('noMatch')), h('button', { onclick: () => { filter = {}; open(false); } }, t('reset'))) : nobody())];
+    const quota = row => percent(row.wins, row.games);
+    return [head,
+      h('div', { class: 'grid narrow-wide' },
+        h('section', { class: 'card rate' }, ring(all.wins, all.games), h('div', null, h('p', null, h('b', { class: 'gold-text' }, number(all.wins)), ' ', t(all.wins === 1 ? 'win1' : 'wins')), h('p', null, h('b', { class: 'lost-text' }, number(all.games - all.wins)), ' ', t(all.games - all.wins === 1 ? 'loss' : 'losses')),
+          all.bestStreak > 0 && h('p', { class: 'small' }, all.bestStreak === 1 ? t('streak1') : t('streakN', { n: all.bestStreak })))),
+        card(t('months'), legend([t('wins'), 'won'], [t('losses'), 'lost']), monthBars(all.months))),
+      h('div', { class: 'grid two' },
+        all.recent.length > 0 && card(t('damage'), legend([t('dealt'), 'won'], [t('taken'), 'taken']), damageLines(all.recent)),
+        all.commanders.length > 0 && card(t('commanders'), null, h('ul', { class: 'bars' }, all.commanders.slice(0, 6).map(c => h('li', null, h('div', { class: 'line' }, h('span', null, c.name || t('noCommander')), h('span', null, h('small', null, t('wonOf', c)), ' ', h('b', { class: 'gold-text' }, quota(c)))), h('div', { class: 'bar' }, h('i', { css: { width: `${100 * c.wins / c.games}%` } }))))))),
+      h('div', { class: 'grid three' },
+        all.opponents.length > 0 && card(t('opponents'), null, table([t('name'), t('games'), t('wins'), t('quota')], all.opponents.map(o => [person(o.name), number(o.games), number(o.wins), quota(o)]))),
+        card(t('tables'), null, table([t('filterTable'), t('games'), t('quota')], all.tables.map(x => [size(x.players), number(x.games), quota(x)]))),
+        card(t('sums'), null, table(null, [[t('dealt'), number(all.damageDealt)], [t('taken'), number(all.damageTaken)], [t('kills'), number(all.kills)], [t('roundsPlayed'), number(all.rounds)], [t('playtime'), `${clock(all.seconds)} ${t('hours')}`]])))];
+  },
+
+  profile: me => {
+    draft ??= { name: me.name, colors: Object.fromEntries(PARTS.map(p => [p, me.colors[p]?.toUpperCase() ?? null])) };
+    const problem = h('p', { class: 'problem', id: 'problem', role: 'alert' });
+    const name = h('input', { id: 'name', type: 'text', maxlength: MAX_NAME, autocomplete: 'off', spellcheck: 'false', value: draft.name, 'aria-describedby': 'problem', oninput: e => { draft.name = e.target.value; problem.textContent = ''; refresh(); } });
+    const field = h('div', { class: 'field', 'aria-hidden': 'true' }, h('div', { class: 'who' }), h('div', { class: 'life' }, h('span', null, '−'), h('b', { class: 'digits' }, '40'), h('span', null, '+')), h('div', { class: 'chips' }, [0, 21, 3].map(n => h('span', { class: 'digits' }, n))));
+    const reading = h('p', { class: 'reading' });
+    const colors = PARTS.map(part => {
+      const pick = h('input', { type: 'color', id: 'c-' + part, oninput: e => { draft.colors[part] = e.target.value.toUpperCase(); refresh(); } });
+      const code = h('span', { class: 'small code' }), reset = h('button', { class: 'plain', 'aria-label': t('toStandard', { part: t(part) }), onclick: () => { draft.colors[part] = null; refresh(); pick.focus(); } }, t('standard'));
+      return { part, pick, code, reset, row: h('li', null, pick, h('label', { class: 'grow', for: 'c-' + part }, t(part)), code, reset) };
+    });
+    const state = h('span', { class: 'small', 'aria-live': 'polite' }), discard = h('button', { onclick: () => { draft = null; open(false); } }, t('discard')), save = h('button', { class: 'gold', onclick: store }, t('save'));
+
+    function refresh() {
+      const look = shown(draft.colors), own = dirty();
+      field.style.setProperty('--field', look.field); field.style.setProperty('--text', look.text); field.style.setProperty('--chip', look.chip); field.style.setProperty('--chip-text', look.chipText);
+      field.firstChild.textContent = draft.name.trim() || '\u00a0';
+      for (const { part, pick, code, reset } of colors) {
+        const set = isColor(draft.colors[part]);
+        pick.value = (set ? draft.colors[part] : look[part] ?? STANDARD[part]).toLowerCase();
+        code.textContent = set ? draft.colors[part] : t('standard');
+        reset.hidden = !set;
+      }
+      const shift = look.textShift ?? look.chipShift;
+      reading.replaceChildren(...(shift ? [t(shift)] : [icon('check', 22), t('goodRead')]));
+      reading.className = shift ? 'reading' : 'reading good';
+      state.textContent = own ? t('unsaved') : '';
+      save.disabled = discard.disabled = !own;
+    }
+
+    async function store() {
+      const change = changes();
+      if (change.name === '') { problem.textContent = errorText('name_empty'); name.focus(); return; }
+      save.disabled = discard.disabled = true;
+      try {
+        const now = await call('saveProfile', change);
+        for (const k of [...cache.keys()]) if (k.startsWith('me')) cache.set(k, now);
+        draft = null;
+        toast(t(PREVIEW ? 'savedPreview' : 'saved'));
+        if (view === 'profile') open(false);
+      } catch (e) {
+        if (ended(e)) return;
+        if (e.code.startsWith('name_')) { problem.textContent = errorText(e.code); name.focus(); } else toast(errorText(e.code));
+        save.disabled = discard.disabled = false;
+      }
+    }
+
+    refresh();
+    const own = me.session;
+    return [h('div', { class: 'top savebar' }, h('h1', { tabindex: -1 }, t('profile')), h('div', { class: 'actions' }, state, discard, save)),
+      h('div', { class: 'grid two profile' },
+        h('div', { class: 'stack' }, h('section', { class: 'card' }, h('label', { class: 'h2', for: 'name' }, t('name')), name, problem), card(t('colors'), null, h('ul', { class: 'rows' }, colors.map(c => c.row)))),
+        h('div', { class: 'stack' }, card(t('look'), null, field, reading, h('p', { class: 'small' }, t('lookCard'))),
+          h('p', { class: 'small quiet' }, t('everywhere')), own && card(t('session'), null, h('p', null, `${own.browser}, ${own.device}`), h('p', { class: 'small' }, t('since', { date: day(own.createdAt) })), h('p', { class: 'small' }, t('remote')))))];
+  },
+};
+
+// ── Änderungen am Profil ────────────────────────────────────────────────
+function changes() {
+  const me = cache.get(key(['me', {}])), out = {};
+  if (!draft || !me) return out;
+  if (draft.name.trim() !== me.name) out.name = draft.name.trim();
+  const colors = Object.fromEntries(PARTS.filter(p => (draft.colors[p] ?? null) !== (me.colors[p]?.toUpperCase() ?? null)).map(p => [p, draft.colors[p] ?? null]));
+  if (Object.keys(colors).length) out.colors = colors;
+  return out;
+}
+const dirty = () => Object.keys(changes()).length > 0;
+
+async function moreGames() {
+  const mine = turn;
+  try {
+    const page = await call('games', { limit: 20, ...(list?.next ? { before: list.next } : {}) });
+    list = { games: [...(list?.games ?? []), ...page.games], next: page.next };
+    if (mine === turn) put(...BUILD.games());
+  } catch (e) {
+    if (mine !== turn || ended(e)) return;
+    if (list) { toast(errorText(e.code)); put(...BUILD.games()); } else put(trouble(e, () => open(false)));
+  }
+}
+
+// ── Los ─────────────────────────────────────────────────────────────────
+if (self !== top) document.body.replaceChildren();   // nicht in fremde Seiten einbetten lassen
+else {
+  signedIn = !PREVIEW && hasSession();
+  addEventListener('hashchange', () => open());
+  addEventListener('beforeunload', e => { if (signedIn && dirty()) e.preventDefault(); });
+  // In einem anderen Tab abgemeldet
+  addEventListener('storage', e => { if (e.key === 'portal.session' && !e.newValue && signedIn) leave(t('loggedOut')); });
+  draw();
+}

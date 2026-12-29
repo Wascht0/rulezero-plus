@@ -1,0 +1,62 @@
+import { CONFIG } from './config.js';
+import { previewCall } from './preview.js';
+
+export const PREVIEW = !CONFIG.api;
+const KEY = 'portal.session';
+
+export class ApiError extends Error {
+  constructor(code) { super(code); this.code = code; }
+}
+
+// ── Sitzung: nur im Tab, dauerhaft nur mit „angemeldet bleiben“ ─────────
+const stores = [() => sessionStorage, () => localStorage];
+const guarded = f => { try { return f(); } catch { return null; } };   // Speicher kann gesperrt sein
+let token = stores.map(store => guarded(() => store().getItem(KEY))).find(Boolean) ?? null;
+
+export const hasSession = () => token !== null;
+export function keepSession(value, stay) {
+  dropSession();
+  token = value;
+  guarded(() => (stay ? localStorage : sessionStorage).setItem(KEY, value));
+}
+export function dropSession() {
+  token = null;
+  for (const store of stores) guarded(() => store().removeItem(KEY));
+}
+
+export async function call(action, data = {}) {
+  if (PREVIEW) return previewCall(action, data);
+  const mine = token;
+  let response, body = null;
+  try {
+    response = await fetch(CONFIG.api, {
+      method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000),
+      headers: { 'content-type': 'application/json', ...(mine ? { 'x-web-session': mine } : {}) },
+      body: JSON.stringify({ action, ...data }),
+    });
+    body = await response.json().catch(e => { if (e instanceof SyntaxError) return null; throw e; });
+  } catch {
+    throw new ApiError('offline');
+  }
+  if (response.ok && body && !body.error) return body;
+  throw new ApiError(typeof body?.error === 'string' ? body.error : 'server_error');
+}
+
+// ── Kopplung ────────────────────────────────────────────────────────────
+const base64url = bytes => btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+
+/** Das Geheimnis bleibt in dieser Seite, zum Server geht nur seine Prüfsumme. */
+export async function newSecret() {
+  const secret = base64url(crypto.getRandomValues(new Uint8Array(32)));
+  const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)));
+  return { secret, secretHash: Array.from(sum, b => b.toString(16).padStart(2, '0')).join('') };
+}
+
+export function thisBrowser() {
+  const ua = navigator.userAgent, has = x => ua.includes(x);
+  const device = has('iPhone') ? 'iPhone' : has('iPad') || (has('Macintosh') && navigator.maxTouchPoints > 1) ? 'iPad' : has('Android') ? 'Android'
+    : has('Windows') ? 'Windows' : has('Macintosh') ? 'Mac' : has('CrOS') ? 'Chromebook' : has('Linux') ? 'Linux' : '';
+  const browser = has('Edg') ? 'Edge' : has('OPR/') ? 'Opera' : has('Firefox/') || has('FxiOS') ? 'Firefox' : has('SamsungBrowser') ? 'Samsung Internet'
+    : has('Chrome/') || has('CriOS') ? 'Chrome' : has('Safari/') ? 'Safari' : '';
+  return { device: device || 'Computer', browser: browser || 'Browser' };
+}
