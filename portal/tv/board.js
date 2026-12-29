@@ -10,6 +10,8 @@ const light = rgb => { const c = rgb.map(v => v <= .04045 ? v / 12.92 : Math.pow
 const ratio = (a, b) => (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
 const inkOn = hex => { const l = light(channels(hex)); return ratio(l, light(channels(IVORY))) >= ratio(l, light(channels(INK))) ? IVORY : INK; };
 const rgba = (hex, a) => { const c = channels(hex).map(v => Math.round(v * 255)); return 'rgba(' + c.join(',') + ',' + a + ')'; };
+/** Helle Fassung einer Spielerfarbe wie BrightSeat: gleicher Farbton, volle Sättigung. */
+const bright = hex => { const c = channels(hex), hi = Math.max.apply(null, c), lo = Math.min.apply(null, c), d = hi - lo, l = (hi + lo) / 2; if (!d || d / (1 - Math.abs(2 * l - 1)) < .12) return IVORY; const h = hi === c[0] ? (c[1] - c[2]) / d : hi === c[1] ? 2 + (c[2] - c[0]) / d : 4 + (c[0] - c[1]) / d; return 'hsl(' + Math.round((h * 60 + 360) % 360) + ', 100%, 80%)'; };
 const whole = (v, most) => Math.max(-most, Math.min(most, Math.round(Number(v) || 0)));
 
 /** Grobe Textbreite wie EstimateTextWidth, damit dieselben Namen an denselben Stellen umbrechen. */
@@ -177,7 +179,7 @@ class Field {
     const out = [];
     const poison = o.counters && o.counters.Poison || 0;
     if (!gone) {
-      if (poison && !framed) out.push(el('bd-sea', { height: px(D * Math.min(1, poison * .088)) }));   // Kartenbilder werden nie eingefärbt
+      if (poison) this.sea(out, poison, W, D, framed, c.field, s.slot);
       if (s.name) out.push(el('bd-score digits', { top: px(l.middle - o.score * .337), 'font-size': px(o.score), opacity: o.resting ? .4 : null }, (o.life < 0 ? '−' : '') + Math.abs(o.life)));
       this.bar(out, s, o, W, D);
       if (o.framed && c.creditInk) this.credit(out, o, c, D);
@@ -188,10 +190,11 @@ class Field {
     this.change(o, s, W);
   }
 
-  /** Grund, soweit er aus dem Stand folgt; aufgegeben oder unbekannt: nichts. */
+  /** Grund in der Reihenfolge der App (DeathReason.From): 0 Leben, dann 21 Schaden eines Commanders, dann Gift. Aufgegeben steht nicht im Stand: dann nichts. */
   why(s, o) {
-    const hit = o.dealt.filter(x => Math.max.apply(null, x.damage) >= 21)[0], poison = o.counters && o.counters.Poison || 0;
-    return hit ? [this.words('dead_commander').replace('{n}', Math.max.apply(null, hit.damage)).replace('{by}', () => hit.name), MUTED] : poison >= 10 ? [this.words('dead_poison').replace('{n}', poison), '#B6F04A'] : typeof s.life === 'number' && s.life <= 0 ? [this.words('dead_life'), '#FFB08A'] : null;
+    if (typeof s.life === 'number' && s.life <= 0) return [this.words('dead_life'), '#FFB08A'];
+    const worst = x => Math.max.apply(null, x.damage), hit = o.dealt.reduce((most, x) => worst(x) >= 21 && (!most || worst(x) > worst(most)) ? x : most, null), poison = o.counters && o.counters.Poison || 0;
+    return hit ? [this.words('dead_commander').replace('{n}', worst(hit)).replace('{by}', () => hit.name), bright(hit.color)] : poison >= 10 ? [this.words('dead_poison').replace('{n}', poison), '#B6F04A'] : null;
   }
 
   picture(s, c, W, D, framed, o) {
@@ -204,6 +207,15 @@ class Field {
       }
     }
     if (cards.length) { this.dim.style.opacity = clamp(Number(s.dim) || 0, 0, 1); this.edge.style.boxShadow = '0 0 0 60px ' + c.field; }
+  }
+
+  /** Gift wie am Tisch, nur ruhig: Höhe, Farben und Wellenform aus FxGeometry.PoisonLevel und PoisonSeaHandler. Es liegt als eigene Fläche vor dem Kartenbild, das Bild selbst bleibt unverändert. */
+  sea(out, poison, W, D, framed, field, slot) {
+    const n = Math.min(10, poison), u = clamp(Math.min(W / 386, D / 193), .8, 2.2), tall = (16 + n * 14.8) * D / 193, high = (n <= 3 ? 2 : n <= 6 ? 2.8 : n <= 8 ? 3.7 : 4.7) * u, top = 12 * u, k = Math.max(1, Math.round(W / u * .034 / (2 * Math.PI))), phase = .8 + 1.7 * (slot - 1), points = [];
+    for (let i = 0; i <= 96; i++) { const x = i / 96, a = x * 2 * Math.PI; points.push(Math.round(x * W * 10) / 10 + ' ' + Math.round((top + high * (.68 * Math.sin(k * a + phase) + .3 * Math.sin((2 * k + 1) * a - 1.4 * phase) + .16 * Math.sin((3 * k + 2) * a + 2.3 * phase))) * 10) / 10); }
+    const line = 'M' + points.join('L'), fill = 'rgba(72,112,20,' + (framed ? .97 : .62 + .03 * n) + ')', glow = n <= 3 ? .1 : n <= 6 ? .18 : n <= 8 ? .3 : .45, picture = svg('svg', { viewBox: '0 0 ' + W + ' ' + (tall + top), width: W, height: tall + top }, [svg('path', { d: line + 'L' + W + ' ' + (tall + top) + 'L0 ' + (tall + top) + 'Z', fill }), svg('path', { d: line, fill: 'none', stroke: '#B6F04A', 'stroke-width': 9 * u, opacity: glow }), svg('path', { d: line, fill: 'none', stroke: '#B6F04A', 'stroke-width': 2.5 * u })]);
+    out.push(el('bd-sea', { height: px(tall + top) }, [picture, el('', { top: px(top + 14 * u) })]));
+    if (framed) ['left', 'right'].forEach(side => out.push(el('bd-band', { [side]: '0', background: field })));   // darauf bleiben Künstler und Rechteinhaber lesbar
   }
 
   /** Künstler und Rechteinhaber hochkant im Rand; die Scheibe verdeckt sie nie. */
@@ -281,7 +293,7 @@ const clock = n => { const m = Math.floor(n / 60), two = v => ('0' + v).slice(-2
 
 class Disc {
   constructor(words) {
-    this.words = words; this.ring = svg('g'); this.beak = svg('g', { 'class': 'beak' }); this.coin = svg('g'); this.face = svg('g', { 'class': 'face' }); this.root = svg('svg', { 'class': 'bd-disc' }, [this.ring, this.beak, this.coin, this.face]); this.angle = null; this.key = '';
+    this.words = words; this.ring = svg('g'); this.beak = svg('g', { 'class': 'beak' }); this.coin = svg('g'); this.gap = svg('g', { 'class': 'beak' }); this.face = svg('g', { 'class': 'face' }); this.root = svg('svg', { 'class': 'bd-disc' }, [this.ring, this.beak, this.coin, this.gap, this.face]); this.angle = null; this.key = '';
   }
   paint(o) {
     const d = o.size, r = d / 2, k = d / 176, full = r + 11, key = JSON.stringify(o);
@@ -302,10 +314,18 @@ class Disc {
     // Münze: Die Spitze zeigt auf den, der dran ist, und dreht sich im Uhrzeigersinn weiter
     const some = o.turn && !paused && o.seats.some(s => s.slot === o.turn), span = some ? sector(o.turn, o.players) : null, fill = paused ? GOLD : NIGHT, ink = paused ? INK : IVORY, tip = coin + 10.5 * k;
     const nose = (back, half, end, stroke) => svg('path', { d: 'M' + (coin - back * k) + ' ' + -half * k + 'L' + end + ' 0L' + (coin - back * k) + ' ' + half * k + 'Z', fill, stroke: stroke ? GOLD : null, 'stroke-width': stroke ? 3 : null, 'stroke-linejoin': 'round' });
-    if (some) { const goal = span[0] + span[1] / 2; this.angle = this.angle === null ? goal : this.angle + ((goal - this.angle) % 360 + 360) % 360; this.beak.style.transform = 'rotate(' + this.angle + 'deg)'; }
+    // Spitze und Öffnung im Rand sind zwei Teile: beide drehen gemeinsam, beim ersten Zeichnen, nach einer Pause und in neuer Größe ohne Übergang
+    if (some) {
+      const goal = span[0] + span[1] / 2, parts = [this.beak, this.gap], still = this.angle === null || !this.pointing || this.layout !== [d, o.players, o.turned].join();
+      this.angle = still ? goal : this.angle + ((goal - this.angle) % 360 + 360) % 360;
+      if (still) parts.forEach(e => { e.style.transition = 'none'; });
+      parts.forEach(e => { e.style.transform = 'rotate(' + this.angle + 'deg)'; });
+      if (still) { this.root.getBoundingClientRect(); getComputedStyle(this.beak).transform; getComputedStyle(this.gap).transform; parts.forEach(e => { e.style.transition = ''; }); }
+    }
+    this.pointing = !!some; this.layout = [d, o.players, o.turned].join();
     this.beak.textContent = ''; if (some) this.beak.appendChild(nose(4, 9.5, tip, true));
     this.coin.textContent = ''; this.coin.appendChild(svg('circle', { r: coin, fill, stroke: GOLD, 'stroke-width': 3 }));
-    if (some) { const open = svg('g', { 'class': 'beak' }, [nose(5, 7.2, tip - 2.4, false)]); open.style.transform = 'rotate(' + this.angle + 'deg)'; this.coin.appendChild(open); }
+    this.gap.textContent = ''; if (some) this.gap.appendChild(nose(5, 7.2, tip - 2.4, false));
     this.face.textContent = ''; this.time = null;
     const g = svg('g', { transform: 'rotate(' + (o.turned && some ? facing(o.turn, o.players, o.long) : 0) + ') scale(' + k + ')' }), round = o.round > 0, timed = o.clock !== null, low = round ? (timed ? 21.5 : 25.5) : 14;
     if (round && timed) { g.appendChild(words(this.words('round') + ' ' + o.round, 11.8, -19.5, false, ink)); this.time = words('', 22, 1.8, false, ink); g.appendChild(this.time); }
@@ -335,7 +355,7 @@ export function gameBoard(say, guest) {
     if (seated.some(s => slotsOf(players).indexOf(s.slot) < 0)) players = 4;
     const first = seated.filter(s => s.angle === 180 || s.angle === 90 || s.angle === 270 || s.angle === 0)[0], long = players === 4 && (first ? first.angle % 180 === 0 : info.tablet !== false && info.wide !== false), size = clamp(SHORT * .32, 220, 340), reach = size / 2 + 11 - SEAM / 2, won = data.phase === 'won', resting = data.phase === 'waiting', half = [(W - 2 * EDGE - SEAM) / 2, (D - 2 * EDGE - SEAM) / 2];
     Object.assign(table.style, { width: px(W), height: px(D), transform: 'scale(' + k + ')' });
-    const names = shorts(seated.map(s => ({ slot: s.slot, name: guest(s.name) }))), color = s => s.colors && isHex(s.colors.field) ? s.colors.field : isHex(s.color) ? s.color : SEATS[slotsOf(players).indexOf(s.slot) % 4], list = [];
+    const names = shorts(seated.map(s => ({ slot: s.slot, name: guest(s.name) }))), shade = s => s.colors && isHex(s.colors.field) ? s.colors.field : null, color = s => isHex(s.color) ? s.color : shade(s) || SEATS[slotsOf(players).indexOf(s.slot) % 4], list = [];
     slotsOf(players).forEach(slot => {
       const s = seated.filter(x => x.slot === slot)[0], f = fields[slot] || (fields[slot] = new Field(say)), p = place(slot, players), rect = [EDGE + p[0] * (half[0] + SEAM), EDGE + p[1] * (half[1] + SEAM), p[2] * half[0] + (p[2] - 1) * SEAM, half[1]];
       if (f.root.parentNode !== table) table.insertBefore(f.root, disc.root);
@@ -343,11 +363,11 @@ export function gameBoard(say, guest) {
       if (!s) { f.key = ''; f.pictures = ''; f.life = undefined; f.art.textContent = f.front.textContent = ''; Object.assign(f.root.style, { left: px(rect[0]), top: px(rect[1]), width: px(rect[2]), height: px(rect[3]), background: '#151C31' }); f.root.className = 'bd-field'; return; }
       const turn = turned ? facing(slot, players, long) : 0, full = p[2] === 2, high = slot <= 2 && p[1] === 0, sideways = turn % 180 !== 0, readW = sideways ? rect[3] : rect[2], depth = sideways ? rect[2] : rect[3];
       const place4 = full ? (turn === 0 && high ? 'belowMiddle' : 'top') : turn === 0 && high ? 'below' : 'corner', leftHalf = slot % 2 === 1, discLeft = full ? false : turn === 90 ? !high : turn === -90 ? high : turn === 180 ? leftHalf : !leftHalf;
-      const field = color(s), given = s.colors || {}, own = isHex(given.chip), chipText = isHex(given.chipText) ? given.chipText : IVORY;
+      const field = shade(s) || color(s), given = s.colors || {}, own = isHex(given.chip), chipText = isHex(given.chipText) ? given.chipText : IVORY;
       const cards = f.cards(s), framed = cards.length > 0, chipHex = own ? given.chip : framed ? field : '#050812', alpha = !own ? (framed ? .86 : .42) : typeof given.alpha === 'number' ? clamp(given.alpha, 0, 1) : 1, text = isHex(given.text) ? given.text : framed ? IVORY : inkOn(field), under = framed ? [.2, .2, .2] : channels(field), seen = light(channels(chipHex).map((v, i) => v * alpha + under[i] * (1 - alpha)));
       const colors = { field, text, small: isHex(given.small) ? given.small : text, chip: rgba(chipHex, alpha), chipText, dark: ratio(seen, 0) > ratio(seen, 1), creditInk: inkOn(field) };
-      const hasCounters = !!s.counters, counters = {}, order = [], hidden = {};
-      KINDS.concat('PartnerTax').forEach(kind => { const n = hasCounters ? Math.max(0, whole(s.counters[kind], 9999)) : 0; if (n) counters[kind] = n; });
+      const hasCounters = !!s.counters || Array.isArray(s.order) && s.order.length > 0, counters = {}, order = [], hidden = {};
+      KINDS.concat('PartnerTax').forEach(kind => { const n = s.counters ? Math.max(0, whole(s.counters[kind], 9999)) : 0; if (n) counters[kind] = n; });
       if (data.storm > 0) counters.Storm = whole(data.storm, 9999);
       (Array.isArray(s.order) ? s.order : []).forEach(e => { const kind = String(e).replace(/^-/, ''); if (KINDS.indexOf(kind) < 0 || order.indexOf(kind) >= 0) return; order.push(kind); if (String(e)[0] === '-') hidden[kind] = true; });
       KINDS.forEach(kind => { if (order.indexOf(kind) < 0) order.push(kind); });
@@ -358,7 +378,7 @@ export function gameBoard(say, guest) {
       const mana = taxed(s.mana, counters.Tax), mana2 = taxed(s.partner && s.partner.mana, counters.PartnerTax);
       const layout = measure({ W: readW, D: depth, reach, inset, lift, disc: place4, name: guest(s.name), crown: !!data.crowns || data.crown > 0, bar, singles: singles.length > 0, digits: String(life).length, mana: mana.length + mana2.length, framed });
       const points = s.points === undefined || s.points === null ? null : whole(s.points, 9999);
-      list.push({ slot, f, s: Object.assign({}, s, { name: guest(s.name) }), points, color: field, o: { W: readW, rect, turn, disc: place4, discLeft, inset, lift, reach, players, layout, bar, colors, framed, life, others, dealt: s.damage ? others : [], table: hasTable, counters: hasCounters ? counters : null, order, hidden, main, mana, mana2, singles, buttons: singles.slice(0, bar.room), crowns: !!data.crowns || data.crown > 0, crown: data.crown === slot, mud: Number(s.mud) || 0, resting, game: data.game || '',
+      list.push({ slot, f, s: Object.assign({}, s, { name: guest(s.name) }), points, color: color(s), o: { W: readW, rect, turn, disc: place4, discLeft, inset, lift, reach, players, layout, bar, colors, framed, life, others, dealt: s.damage ? others : [], table: hasTable, counters: hasCounters ? counters : null, order, hidden, main, mana, mana2, singles, buttons: singles.slice(0, bar.room), crowns: !!data.crowns || data.crown > 0, crown: data.crown === slot, mud: Number(s.mud) || 0, resting, game: data.game || '',
         current: won ? data.winner === slot : data.phase !== 'paused' && data.turn === slot && !s.out, quiet: won && data.winner > 0 && data.winner !== slot, again: draw }, digits: Math.max(2, String(life).length), single: singles.length > 0 && !bar.above });
     });
     // Gleich viele Ziffern sind auf gleich großen Feldern gleich groß, wie am Tisch; dort liegen sich die Felder genau gegenüber
