@@ -39,11 +39,12 @@ let pending = [
   { id: 'p1', host: 'Sophie', startedAt: '2026-12-28T18:40:00Z', others: ['Max'] },
   { id: 'p2', host: 'Max', startedAt: '2026-12-22T19:10:00Z', others: ['Jonas', 'Sophie'] },
 ];
-const FEATURES = ['home', 'year', 'commanders', 'rivals', 'profile'];
+const FEATURES = ['home', 'year', 'commanders', 'rivals', 'profile', 'privacy', 'game', 'tv'];
 const COSTS = ['{2}{W}{U}', '{3}{B}{G}', '{1}{G}{W}', '{3}{R}{W}'], card = name => ({ name, mana: COSTS[COMMANDERS.indexOf(name)] ?? '', image: null });
-let version = 1, base = Object.fromEntries(['name', 'card', 'picture', 'dim', 'field', 'text', 'chip', 'chipText', 'counters', 'styles'].map(k => [k, 'v1']));
+let version = 1, base = Object.fromEntries(['name', 'card', 'picture', 'dim', 'field', 'text', 'chip', 'chipText', 'counters', 'styles', 'privacy'].map(k => [k, 'v1']));
 let me = {
   name: 'Lena', commander: COMMANDERS[0], colors: { field: '#5E1A2B', text: '#F2C14E', chip: null, chipText: null }, features: FEATURES,
+  privacy: { seat: 'all', online: true, stats: true, remoteEdit: true, groupInvites: true },
   profile: { commander: card(COMMANDERS[0]), partner: null, cardAsBackground: true, dim: .55, counters: ['Poison', 'Energy', 'Experience', 'Tax', 'Treasure', 'Radiation', 'Storm', 'Initiative'],
     styles: [{ id: 's1', name: 'Mitternacht', commander: COMMANDERS[1], partner: null, cardAsBackground: true, dim: .6, image: null, colors: { field: '#12283F', text: '#9FD8E8', chip: '#0A1622', chipText: null } }] },
   session: { device: 'Windows', browser: 'Firefox', createdAt: '2026-12-29T18:42:00Z', expiresAt: '2027-01-28T18:42:00Z' },
@@ -125,10 +126,30 @@ function rivalsData() {
     between: [['Max', 'Sophie'], ['Max', 'Jonas'], ['Sophie', 'Jonas']].map(([a, b]) => { const list = known.filter(g => g.others.includes(a) && g.others.includes(b)); return { a: person(a).id, b: person(b).id, games: list.length, damageAB: hitsOf(list, a, b), damageBA: hitsOf(list, b, a), winsA: list.filter(g => g.winner === a).length, winsB: list.filter(g => g.winner === b).length }; }) };
 }
 
+/** Ein Spiel zum Nacherleben. Jedes siebte ist „alt“ und hat keine Kurve, wie im echten Konto. */
+function gameData({ id }) {
+  const g = games.find(x => x.id === id), index = games.indexOf(g), all = g ? ['Lena', ...g.others] : [], slot = name => all.indexOf(name) + 1, old = !g?.curve || index % 7 === 3;
+  if (!g) throw Object.assign(new Error('not_found'), { code: 'not_found' });
+  const hits = g.hits ?? [], out = g.out ?? [], pair = (a, b) => total(hits.filter(x => x.from === a && x.to === b).map(x => x.amount)), looks = { Lena: g.commander, Max: 'Der graue Arzt', Sophie: 'Stimme des Waldes', Jonas: 'Sonnenwächter' };
+  let crown = null;
+  const rounds = old ? [] : Array.from({ length: g.rounds }, (_, i) => {
+    const round = i + 1, here = hits.filter(x => x.round === round), hit = here.reduce((a, b) => !a || b.amount > a.amount ? b : a, null), outs = out.filter(o => o.round === round);
+    if (round > 3 && round % 3 === 1 && hit) crown = hit.from;
+    if (outs.some(o => o.name === crown)) crown = outs.find(o => o.name === crown).by;
+    return { round, life: Object.fromEntries(all.map(p => [slot(p), g.curve[p][round]])), crown: crown ? slot(crown) : null, outs: outs.map(o => ({ slot: slot(o.name), by: slot(o.by) })), hit: hit && { from: slot(hit.from), to: slot(hit.to), amount: hit.amount, commander: hit.amount > 9 } };
+  });
+  const big = hits.filter(x => x.from === g.winner).reduce((a, b) => !a || b.amount > a.amount ? b : a, null), after = big && !old ? Math.max(0, g.curve[big.to][big.round]) : 0;
+  return { id, startedAt: g.startedAt, seconds: g.seconds, rounds: g.rounds, headline: g.won ? (g.minLife <= 10 ? { kind: 'comeback', life: g.minLife } : { kind: 'win' }) : out.at(-1)?.name === 'Lena' ? { kind: 'close' } : { kind: 'loss' }, ruleZero: true, preset: 'preset_tafelrunde',
+    players: all.map((name, i) => { const o = out.find(x => x.name === name), life = g.curve?.[name]; return { slot: i + 1, name, me: !i, person: !i || name === 'Mitspieler' ? null : person(name), color: null, image: null, commander: name === 'Mitspieler' ? null : looks[name], won: name === g.winner, outRound: old ? null : o?.round ?? null, outBy: old || !o ? null : slot(o.by), outReason: null, finalLife: life ? life.at(-1) : 0, lowestLife: life ? Math.min(...life) : null, kills: out.filter(x => x.by === name).length, points: 6 + 8 * out.filter(x => x.by === name).length + (name === g.winner ? 9 : 0), damageDealt: total(hits.filter(x => x.from === name).map(x => x.amount)), damageTaken: total(hits.filter(x => x.to === name).map(x => x.amount)), longestTurn: null }; }),
+    damage: all.flatMap(a => all.filter(b => b !== a && pair(a, b)).map(b => ({ from: slot(a), to: slot(b), amount: pair(a, b) }))), damageByRound: Array.from({ length: g.rounds }, (_, i) => ({ round: i + 1, dealt: Object.fromEntries(all.map(p => [slot(p), total(hits.filter(x => x.round === i + 1 && x.from === p).map(x => x.amount))])) })),
+    curve: old ? null : { start: Object.fromEntries(all.map(p => [slot(p), 40])), rounds }, turningPoint: old || !big ? null : { round: big.round, from: slot(big.from), to: slot(big.to), amount: big.amount, commander: big.amount > 9, before: after + big.amount, after } };
+}
+
 // ── Profil ──────────────────────────────────────────────────────────────
 const pick = p => p === null ? null : card(p.history ?? 'Neue Karte');
-function saveProfile({ name, colors, commander, partner, cardAsBackground, dim, counters }) {
+function saveProfile({ name, colors, commander, partner, cardAsBackground, dim, counters, privacy }) {
   const p = { ...me.profile };
+  if (privacy) { me = { ...me, privacy: { ...me.privacy, ...privacy } }; touch('privacy'); }
   if (commander) { p.commander = pick(commander); p.partner = cards.find(c => c.name === p.commander.name)?.partner ?? null; p.cardAsBackground = true; touch('card', 'picture'); }
   if (partner !== undefined) { p.partner = pick(partner); cards = cards.map(c => c.name === p.commander.name ? { ...c, partner: p.partner } : c); touch('card'); }
   if (cardAsBackground !== undefined) { p.cardAsBackground = cardAsBackground; touch('picture'); }
@@ -143,10 +164,10 @@ function saveStyle({ name }) { const p = me.profile; me = { ...me, profile: { ..
 function applyStyle({ id }) { const s = me.profile.styles.find(x => x.id === id); me = { ...me, colors: s.colors, profile: { ...me.profile, commander: s.commander ? card(s.commander) : null, partner: s.partner ? card(s.partner) : me.profile.partner, cardAsBackground: s.cardAsBackground, dim: s.dim } }; touch('card', 'picture', 'dim', 'field', 'text', 'chip', 'chipText'); return full(); }
 
 // Was die Liste zeigt; der Rest bleibt zum Rechnen hier
-const slim = ({ id, startedAt, seconds, rounds, players, commander, won: win, others }) => ({ id, startedAt, seconds, rounds, players, commander, won: win, others });
+const slim = ({ id, startedAt, seconds, rounds, players, commander, won: win, others, curve }) => ({ id, startedAt, seconds, rounds, players, commander, won: win, others, curve: !!curve });
 
 const actions = {
-  me: full, home: homeData, year: yearData, commanders: commanderList, commander: commanderData, rivals: rivalsData,
+  me: full, home: homeData, year: yearData, commanders: commanderList, commander: commanderData, rivals: rivalsData, game: gameData,
   cards: () => ({ cards }), favorite: ({ name, on }) => { cards = cards.map(c => c.name === name ? { ...c, favorite: on } : c); return { ok: true }; },
   saveProfile, saveStyle, applyStyle, deleteStyle: ({ id }) => { me = { ...me, profile: { ...me.profile, styles: me.profile.styles.filter(s => s.id !== id) } }; touch('styles'); return full(); },
   stats,

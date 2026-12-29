@@ -6,12 +6,13 @@ import { h, icon } from './dom.js';
 import { hereView, loginView, stopLogin } from './login.js';
 import { face } from './art.js';
 import { cardsPage, colorsDirty, colorsPage, dropColors, lookPage, overview } from './profile.js';
+import { gamePage } from './game.js';
 import { homePage, labPage, rivalsPage, startCredits, yearPage } from './stage.js';
 import { clock, day, errorText, language, number, people, percent, person, setLanguage, t } from './text.js';
 
 // Seite → was der Server dafür können muss, ihr Punkt im Menü, volle Breite
 const PAGES = {
-  start: {}, games: {}, stats: { under: 'games' }, rivals: { needs: 'rivals', wide: true }, commanders: { needs: 'commanders', wide: true }, year: { needs: 'year', wide: true },
+  start: {}, games: {}, game: { needs: 'game', under: 'games', wide: true }, stats: { under: 'games' }, rivals: { needs: 'rivals', wide: true }, commanders: { needs: 'commanders', wide: true }, year: { needs: 'year', wide: true },
   profile: {}, look: { needs: 'profile', under: 'profile' }, colors: { needs: 'profile', under: 'profile' }, cards: { needs: 'profile', under: 'profile' },
 };
 const MENU = [['start', 'start'], ['games', 'gamesNav'], ['rivals', 'rivals'], ['commanders', 'commandersNav'], ['year', 'yearNav']], PARTS = ['field', 'text', 'chip', 'chipText'], MAX_NAME = 40;
@@ -67,6 +68,7 @@ const stats = f => ['stats', f];
 const NEEDS = {
   start: () => can('home') ? [['home', {}]] : [['me', {}], stats({}), ['pending', {}], ['games', { limit: 5 }]],
   year: ([year]) => [['year', /^2\d{3}$/.test(year ?? '') ? { year: Number(year) } : {}]],
+  game: ([id]) => [['game', { id: id ?? '' }]],
   rivals: () => [['rivals', {}]],
   commanders: () => [['commanders', {}]],
   look: () => [['me', {}]], colors: () => [['me', {}]], cards: () => [['me', {}], ['cards', {}]],
@@ -100,7 +102,7 @@ async function open(focus = true) {
   args = view === wanted ? rest.map(x => { try { return decodeURIComponent(x); } catch { return x; } }) : [];
   if (view !== 'start') fresh = false;
   if (view !== 'colors') { guard = null; if (view !== 'look') dropColors(); }
-  title(t({ games: 'all', commanders: 'lab', year: 'yearNav', profile: 'account', look: 'Profile_LookTitle', colors: 'Profile_Colors', cards: args[0] === 'partner' ? 'Cards_PartnerTitle' : 'Cards_Title' }[view] ?? view));
+  title(t({ games: 'all', game: 'record', commanders: 'lab', year: 'yearNav', profile: 'account', look: 'Profile_LookTitle', colors: 'Profile_Colors', cards: args[0] === 'partner' ? 'Cards_PartnerTitle' : 'Cards_Title' }[view] ?? view));
   main.classList.toggle('wide', !!PAGES[view].wide || view === 'start' && can('home'));
   menu();
 
@@ -242,10 +244,10 @@ function stayRow() {
   return h('div', { class: 'stay' }, box, h('div', null, h('label', { for: 'stays' }, t(thisHandheld() ? 'stayHere' : 'stay')), hint));
 }
 
-const gameRow = g => h('li', null,
+const gameRow = g => h('li', { class: can('game') && 'linked' }, h(can('game') ? 'a' : 'div', { class: 'game-row', href: can('game') && '#game/' + g.id },
   h('span', { class: g.won ? 'pill won' : 'pill' }, t(g.won ? 'win' : 'loss')),
   h('div', { class: 'grow' }, h('div', null, g.commander || t('noCommander')), g.others.length > 0 && h('p', { class: 'small' }, t('against', { names: people(g.others) }))),
-  h('div', { class: 'when' }, h('div', null, day(g.startedAt)), h('p', { class: 'small' }, `${rounds(g.rounds)} · ${clock(g.seconds)} ${t('hours')}`)));
+  h('div', { class: 'when' }, h('div', null, day(g.startedAt)), h('p', { class: 'small' }, `${rounds(g.rounds)} · ${clock(g.seconds)} ${t('hours')}`))));
 const hasGuests = games => games.some(g => g.others.some(o => o.startsWith('Mitspieler')));
 
 function waitingRow(g) {
@@ -293,6 +295,7 @@ const ctx = {
 
 const BUILD = {
   year: y => yearPage(ctx, y),
+  game: g => gamePage(ctx, g),
   rivals: r => rivalsPage(ctx, r, args[0]),
   commanders: (all, ...pair) => labPage(ctx, all, pair),
   look: me => lookPage(ctx, me),

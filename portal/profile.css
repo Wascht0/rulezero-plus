@@ -14,6 +14,7 @@ p.ui-card { padding: 1rem; } .muted { color: var(--muted); } .title { font: 1.35
 .texts { display: grid; gap: .15rem; flex: 1; min-width: 0; align-content: center; overflow-wrap: anywhere; } .texts small, .ui-card small { color: var(--muted); font-size: .85rem; }
 .link-row { width: 100%; display: flex; align-items: center; gap: .9rem; min-height: 3.9rem; white-space: normal; } .link-row:hover { background: var(--high); text-decoration: none; }
 .list { padding: 0 .9rem; } .list .row { display: flex; align-items: center; gap: .9rem; min-height: 3.9rem; color: var(--ivory); padding: .5rem 0; }
+.seat-rule { width: 100%; background: none; border: 0; border-radius: 0; text-align: left; white-space: normal; } .seat-rule:hover { background: none; } .list label.row { cursor: pointer; }
 .wide-button { width: 100%; }
 .hero-card { border-radius: 24px; overflow: hidden; } .hero-top { display: flex; align-items: center; gap: .9rem; padding: .9rem .9rem .9rem 1rem; min-height: 7rem; } .hero-top h2 { font-size: 1.8rem; } .hero-top h2.long { font-size: 1.5rem; } .hero-top .credit { color: inherit; }
 .letter { flex: none; width: 4.1rem; height: 4.1rem; border-radius: 50%; background: rgb(255 255 255 / .18); display: grid; place-items: center; font: 2rem Title, serif; }
