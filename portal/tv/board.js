@@ -319,7 +319,7 @@ export function gameBoard(say, guest) {
     const k = Math.min(w, d) / SHORT, W = w / k, D = d / k, info = data.board || {}, seated = data.seats.slice(0, 4);
     let players = clamp(whole(info.players, 4) || seated.length, 2, 4);
     if (seated.some(s => slotsOf(players).indexOf(s.slot) < 0)) players = 4;
-    const long = players === 4 && info.tablet !== false && info.wide !== false, size = clamp(SHORT * .32, 220, 340), reach = size / 2 + 11 - SEAM / 2, won = data.phase === 'won', resting = data.phase === 'waiting', half = [(W - 2 * EDGE - SEAM) / 2, (D - 2 * EDGE - SEAM) / 2];
+    const first = seated.filter(s => s.angle === 180 || s.angle === 90 || s.angle === 270 || s.angle === 0)[0], long = players === 4 && (first ? first.angle % 180 === 0 : info.tablet !== false && info.wide !== false), size = clamp(SHORT * .32, 220, 340), reach = size / 2 + 11 - SEAM / 2, won = data.phase === 'won', resting = data.phase === 'waiting', half = [(W - 2 * EDGE - SEAM) / 2, (D - 2 * EDGE - SEAM) / 2];
     Object.assign(table.style, { width: px(W), height: px(D), transform: 'scale(' + k + ')' });
     const names = shorts(seated.map(s => ({ slot: s.slot, name: guest(s.name) }))), color = s => s.colors && isHex(s.colors.field) ? s.colors.field : isHex(s.color) ? s.color : SEATS[slotsOf(players).indexOf(s.slot) % 4], list = [];
     slotsOf(players).forEach(slot => {
