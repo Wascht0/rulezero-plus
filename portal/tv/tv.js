@@ -2,20 +2,21 @@
 // kein ?. und ??, keine neuen Funktionen ohne Ersatz. Alles vom Server kommt als Text hinein.
 import { CONFIG } from '../config.js';
 import { qrModules } from '../qr.js';
+import { gameBoard } from './board.js';
 
 const DE = {
   title: 'Auf den Fernseher', lead: 'Das laufende Spiel groß für alle im Raum.', s1: 'App am Tisch öffnen', s2: '„Auf den Fernseher“ wählen', s3: 'Diesen Code scannen', valid: 'Neuer Code in', wait: 'Einen Moment', number: 'Steht am Handy dieselbe Zahl?', numberHint: 'Dann dort bestätigen.',
-  denied: 'Am Handy abgelehnt', ended: 'Das Spiel ist vorbei', endedHint: 'Für das nächste Spiel neu scannen.', again: 'Neuen Code zeigen', offline: 'Keine Verbindung. Wir versuchen es weiter.', busy: 'Zu viele Versuche. Wir warten kurz.', paused: 'Pause', quiet: 'Der Tisch meldet sich gerade nicht', soon: 'Gleich geht es los', turn: '{name} ist dran', round: 'Runde', latest: 'Zuletzt', hits: 'trifft', out: 'raus', wins: '{name} gewinnt', over: 'Das Spiel ist vorbei',
-  full: 'Vollbild', art: 'Bilder', phoneTitle: 'Diesen Code scannst du in der App', phoneText: 'Öffne die App am Tisch, wähle „Auf den Fernseher“ und scanne den Code dort noch einmal.', preview: 'Vorschau mit Beispieldaten', other: 'English',
+  denied: 'Am Handy abgelehnt', ended: 'Das Spiel ist vorbei', endedHint: 'Für das nächste Spiel neu scannen.', again: 'Neuen Code zeigen', offline: 'Keine Verbindung. Wir versuchen es weiter.', busy: 'Zu viele Versuche. Wir warten kurz.', paused: 'Pause', quiet: 'Der Tisch meldet sich gerade nicht', soon: 'Gleich geht es los', round: 'Runde', out: 'Ausgeschieden', wins: '{name} gewinnt', over: 'Das Spiel ist vorbei',
+  full: 'Vollbild', asTable: 'Wie am Tisch gedreht', upright: 'Alles aufrecht', left: 'noch {name}', mud: 'Schmutzfink', phoneTitle: 'Diesen Code scannst du in der App', phoneText: 'Öffne die App am Tisch, wähle „Auf den Fernseher“ und scanne den Code dort noch einmal.', preview: 'Vorschau mit Beispieldaten', other: 'English',
 };
 const EN = {
   title: 'On the TV', lead: 'The running game, big for everyone in the room.', s1: 'Open the app at the table', s2: 'Choose “On the TV”', s3: 'Scan this code', valid: 'New code in', wait: 'One moment', number: 'Does your phone show the same number?', numberHint: 'Then confirm there.',
-  denied: 'Declined on the phone', ended: 'The game is over', endedHint: 'Scan again for the next game.', again: 'Show a new code', offline: 'No connection. We keep trying.', busy: 'Too many attempts. Waiting a moment.', paused: 'Paused', quiet: 'The table is not responding right now', soon: 'Starting soon', turn: '{name}’s turn', round: 'Round', latest: 'Latest', hits: 'hits', out: 'out', wins: '{name} wins', over: 'The game is over',
-  full: 'Full screen', art: 'Art', phoneTitle: 'Scan this code in the app', phoneText: 'Open the app at the table, choose “On the TV” and scan the code there again.', preview: 'Preview with sample data', other: 'Deutsch',
+  denied: 'Declined on the phone', ended: 'The game is over', endedHint: 'Scan again for the next game.', again: 'Show a new code', offline: 'No connection. We keep trying.', busy: 'Too many attempts. Waiting a moment.', paused: 'Paused', quiet: 'The table is not responding right now', soon: 'Starting soon', round: 'Round', out: 'Eliminated', wins: '{name} wins', over: 'The game is over',
+  full: 'Full screen', asTable: 'Turned like the table', upright: 'Everything upright', left: '{name} left', mud: 'Filthy Animal', phoneTitle: 'Scan this code in the app', phoneText: 'Open the app at the table, choose “On the TV” and scan the code there again.', preview: 'Preview with sample data', other: 'Deutsch',
 };
 const store = (where, key, value) => { try { if (value === undefined) return window[where].getItem(key); if (value === null) window[where].removeItem(key); else window[where].setItem(key, value); } catch (e) { /* gesperrt: dann ohne */ } return null; };
 let lang = store('localStorage', 'portal.lang') || ((navigator.language || 'de').indexOf('de') === 0 ? 'de' : 'en');
-const t = (key, name) => (lang === 'en' ? EN : DE)[key].replace('{name}', name);
+const t = (key, name) => (lang === 'en' ? EN : DE)[key].replace('{name}', () => name);
 const guest = name => lang === 'en' ? String(name).replace(/^Mitspieler(?= [2-4]$|$)/, 'Player') : String(name);
 
 function h(tag, props, ...children) {
@@ -60,14 +61,14 @@ const brand = () => h('div', { class: 'brand' }, h('img', { src: '../logo.png', 
 let redraw = () => {}, clock = null;
 
 function pairView(code, until, note) {
-  redraw = () => pairView(code, until, note);
+  closeBoard(); redraw = () => pairView(code, until, note);
   const left = h('b'), tick = () => { const n = Math.max(0, Math.ceil((until - performance.now()) / 1000)); left.textContent = Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2); };
   clearInterval(clock); clock = setInterval(tick, 500); tick();
   show(h('div', { class: 'pair' }, h('div', { class: 'top' }, brand(), h('div', null, fullButton(), languageButton())), h('div', { class: 'how' }, h('h1', null, t('title')), h('p', { class: 'lead' }, t('lead')), h('ol', null, [t('s1'), t('s2'), t('s3')].map((x, i) => h('li', null, h('span', null, i + 1), x)))),
     h('div', { class: 'code' }, qr(code), h('p', null, t('valid') + ' ', left), h('p', { class: 'note' }, note || ''))));
 }
-const message = (title, text, button) => { clearInterval(clock); redraw = () => message(title, text, button); show(h('div', { class: 'message' }, brand(), h('h1', null, t(title)), text && h('p', { class: 'lead' }, t(text)), button && h('button', { class: 'gold', onclick: () => begin() }, t(button)))); const b = root.querySelector('button'); if (b) b.focus(); };
-const numberView = number => { clearInterval(clock); redraw = () => numberView(number); show(h('div', { class: 'message' }, brand(), h('h1', null, t('number')), h('b', { class: 'number' }, number), h('p', { class: 'lead' }, t('numberHint')))); };
+const message = (title, text, button) => { closeBoard(); clearInterval(clock); redraw = () => message(title, text, button); show(h('div', { class: 'message' }, brand(), h('h1', null, t(title)), text && h('p', { class: 'lead' }, t(text)), button && h('button', { class: 'gold', onclick: () => begin() }, t(button)))); const b = root.querySelector('button'); if (b) b.focus(); };
+const numberView = number => { closeBoard(); clearInterval(clock); redraw = () => numberView(number); show(h('div', { class: 'message' }, brand(), h('h1', null, t('number')), h('b', { class: 'number' }, number), h('p', { class: 'lead' }, t('numberHint')))); };
 
 const KEY = 'portal.tv', ROUNDS = 40;   // eine Stunde lang neue Codes, ein Fernseher hat oft keine Maus
 let run = 0, awake = null;
@@ -118,69 +119,36 @@ function keepAwake() { if (!navigator.wakeLock || document.hidden) return; navig
 document.addEventListener('visibilitychange', () => { if (!document.hidden && awake) keepAwake(); });
 
 // ── Tisch ───────────────────────────────────────────────────────────────
-const SEATS = ['#5E1A2B', '#173C70', '#14503A', '#432A73'], BRIGHT = ['#F0607A', '#5C9DF5', '#45C78B', '#AE84F2'], FACES = [[.487, .165], [.508, .135], [.505, .235], [.5, .135]];
-const isHex = v => /^#[0-9a-f]{6}$/i.test(v || ''), light = hex => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
-let last = null, cells = {};
-
-/** Das Gesicht bleibt auch in schmalen Feldern im Bild; Kartenbilder werden nur beschnitten und schwarz abgedunkelt. */
-function artwork(seat, i) {
-  const img = h('img', { alt: '' }), own = () => { img.src = '../art/' + (i % 4 + 1) + '.jpg'; img.style.objectPosition = FACES[i % 4][0] * 100 + '% 4%'; box.classList.remove('card'); credit.textContent = ''; }, credit = h('small'), box = h('div', { class: 'pic' }, img, h('i'), credit);
-  const picture = seat.image;
-  if (picture && /^https:\/\/cards\.scryfall\.io\/art_crop\//.test(picture.url || '') && picture.artist) { img.referrerPolicy = 'no-referrer'; img.onerror = () => { img.onerror = null; own(); }; img.src = picture.url; img.style.objectPosition = '50% 25%'; box.classList.add('card'); credit.textContent = picture.artist + ' · ™ & © Wizards of the Coast'; box.style.setProperty('--dim', String(Math.min(.6, Math.max(0, seat.dim || 0) * .6))); }
-  else own();
-  return box;
-}
+const TURNED = 'portal.tv.turned';
+let last = null, board = null, turned = store('sessionStorage', TURNED) === '1';
 
 function table(data) {
-  last = data; redraw = () => { cells = {}; table(last); };
-  if (!data || !data.seats || !data.seats.length) { cells = {}; root.textContent = ''; const quietNote = h('p', { class: 'tv-quiet', hidden: '' }, t('quiet')); show(h('div', { class: 'message' }, brand(), h('h1', null, t('soon'))), quietNote); return; }
-  const seats = data.seats.slice(0, 4), key = JSON.stringify([lang, seats.map(s => [s.slot, s.name, s.color, s.commander, s.image && s.image.url])]);
-  if (cells.key !== key) build(seats, key);
-  const by = slot => seats.filter(s => s.slot === slot)[0], turn = data.phase === 'won' ? null : by(data.turn), winner = data.phase === 'won' ? by(data.winner) : null, lead = winner || turn;
-  cells.board.className = 'board n' + seats.length + (winner ? ' won' : '') + (data.phase === 'paused' ? ' paused' : '');
-  cells.board.style.gridTemplateColumns = seats.map(s => lead && s.slot === lead.slot ? (winner ? '2.2fr' : '1.6fr') : '1fr').join(' ');
-  seats.forEach(s => {
-    const c = cells[s.slot], life = String(Math.max(-99, Math.min(9999, Math.round(Number(s.life) || 0))));
-    c.box.className = 'seat' + (lead && s.slot === lead.slot ? ' lead' : '') + (s.out ? ' gone' : '') + ' d' + life.length;
-    if (c.life.textContent !== life) { const before = c.life.textContent; c.life.textContent = life; if (before) { c.life.className = Number(life) < Number(before) ? 'life down' : 'life up'; clearTimeout(c.timer); c.timer = setTimeout(() => { c.life.className = 'life'; }, 900); } }
-    c.crown.style.visibility = data.crown === s.slot && !s.out ? 'visible' : 'hidden';
-    c.out.hidden = !s.out;
-  });
-  cells.head.textContent = winner ? t('wins', guest(winner.name)) : data.phase === 'won' ? t('over') : data.phase === 'paused' ? t('paused') : data.phase === 'waiting' ? t('soon') : turn ? t('turn', guest(turn.name)) : '';
-  cells.head.style.visibility = cells.head.textContent ? 'visible' : 'hidden';
-  cells.round.hidden = !(data.round > 0); cells.roundNumber.textContent = data.round || '';
-  const hits = (data.log || []).filter(x => by(x.from) && by(x.to) && x.amount > 0).slice(0, 3), text = JSON.stringify(hits);
-  if (cells.log.getAttribute('data-now') !== text) {
-    cells.log.setAttribute('data-now', text); cells.log.textContent = '';
-    const name = slot => h('b', { vars: { '--c': cells[slot].bright } }, guest(by(slot).name));
-    if (hits.length) cells.log.appendChild(h('strong', null, t('latest')));
-    hits.forEach(x => cells.log.appendChild(h('span', null, name(x.from), ' ' + t('hits') + ' ', name(x.to), ' ', h('em', null, x.amount))));
+  last = data; redraw = () => { closeBoard(); table(last); };
+  if (!data || !data.seats || !data.seats.length) { closeBoard(); show(h('div', { class: 'message' }, brand(), h('h1', null, t('soon'))), h('p', { class: 'tv-quiet', hidden: '' }, t('quiet'))); return; }
+  if (!board) {
+    board = gameBoard(t, guest);
+    const turn = h('button', { class: 'quiet', onclick: () => { turned = !turned; store('sessionStorage', TURNED, turned ? '1' : null); turn.textContent = t(turned ? 'upright' : 'asTable'); board.show(last, turned); } }, t(turned ? 'upright' : 'asTable'));
+    show(board.root, CONFIG.api ? null : h('p', { class: 'sample' }, t('preview')), h('p', { class: 'tv-quiet', hidden: '' }, t('quiet')), h('div', { class: 'tools' }, turn, fullButton(), languageButton()));
   }
+  board.show(data, turned);
 }
+/** Alles, was nicht das Brett ist, ersetzt den Bildschirm. */
+function closeBoard() { if (board) { board.stop(); board = null; } }
 
-function build(seats, key) {
-  cells = { key };
-  const boxes = seats.map((s, i) => {
-    const color = isHex(s.color) ? s.color : SEATS[i % 4], ink = light(color) > .3 ? '#1A1405' : '#F8F1DF', c = { life: h('b', { class: 'life' }), crown: crownIcon(), out: h('span', { class: 'out-word', hidden: '' }, t('out')), bright: BRIGHT[i % 4], timer: 0 };
-    c.box = h('section', { class: 'seat', vars: { '--field': color, '--ink': ink, '--bright': BRIGHT[i % 4] } }, artwork(s, i), h('div', { class: 'plate' }, c.crown, h('h2', null, guest(s.name)), c.life, c.out));
-    cells[s.slot] = c;
-    return c.box;
-  });
-  cells.head = h('h1', { class: 'whose' }); cells.roundNumber = h('b'); cells.round = h('p', { class: 'round' }, t('round') + ' ', cells.roundNumber); cells.log = h('div', { class: 'log' }); cells.board = h('div', { class: 'board' }, boxes);
-  show(h('header', null, cells.head, CONFIG.api ? null : h('p', { class: 'sample' }, t('preview')), cells.round), cells.board, cells.log, h('p', { class: 'tv-quiet', hidden: '' }, t('quiet')), h('div', { class: 'tools' }, fullButton(), languageButton()));
-}
-function crownIcon() { const box = h('img', { class: 'crown', src: '../icons/table_crown_gold.svg', alt: '' }); box.style.visibility = 'hidden'; return box; }
 // Knöpfe nur, solange sich die Maus bewegt
 let hide = 0; ['mousemove', 'touchstart', 'keydown'].forEach(e => document.addEventListener(e, () => { document.body.className = 'moving'; clearTimeout(hide); hide = setTimeout(() => { document.body.className = ''; }, 3500); }));
 
 // ── Vorschau und Beginn ─────────────────────────────────────────────────
 async function sample() {
-  const seat = (slot, name, life) => ({ slot, name, life, color: null, out: false, image: null }), now = { phase: 'playing', round: 7, turn: 1, crown: 2, winner: 0, seats: [seat(1, 'Lena', 27), seat(2, 'Max', 34), seat(3, 'Sophie', 18), seat(4, 'Jonas', 31)], log: [{ from: 4, to: 1, amount: 5 }, { from: 1, to: 3, amount: 9 }, { from: 2, to: 4, amount: 4 }] };
+  const seat = (slot, name, life, commander, mana, counters, points) => { const damage = {}; [1, 2, 3, 4].forEach(x => { if (x !== slot) damage[x] = [0]; }); return { slot, name, life, commander, mana, counters, points, damage, color: null, out: false, image: null, mud: 0 }; };
+  const now = { phase: 'playing', round: 7, turn: 1, crown: 2, crowns: true, winner: 0, storm: 0, day: true, clock: { seconds: 2843, running: true }, board: { players: 4, tablet: true, wide: true }, log: [],
+    seats: [seat(1, 'Lena', 27, 'Ylva, Sturm der Klippen', '{2}{W}{U}', { Treasure: 3 }, 11), seat(2, 'Max', 34, 'Borin Eisenhand', '{1}{R}{R}', { Tax: 1 }, 18), seat(3, 'Sophie', 18, 'Mirelle, Hüterin des Hains', '{G}{G}{W}', {}, 8), seat(4, 'Jonas', 31, 'Kasimir der Stille', '{2}{B}{B}', { Poison: 2, Experience: 4 }, -10)] };
+  now.seats[2].damage[1] = [9]; now.seats[0].damage[4] = [5];
   const steps = [[1, 4, 7], [2, 3, 6], [4, 1, 8], [3, 2, 5], [1, 3, 12], [2, 4, 9], [4, 2, 11], [1, 4, 15], [1, 2, 18]];
   table(now);
   for (let i = 0; i < steps.length; i++) {
     await wait(4000); const s = steps[i], hit = now.seats[s[1] - 1], amount = Math.min(hit.life, s[2]);
-    hit.life -= amount; hit.out = hit.life <= 0; now.log = [{ from: s[0], to: s[1], amount }].concat(now.log).slice(0, 6); if (i % 3 === 2) now.round++; if (i === 4) now.crown = 1; table(now);
+    hit.life -= amount; hit.damage[s[0]][0] += amount; now.seats[s[0] - 1].points += 3; hit.out = hit.life <= 0; if (i % 3 === 2) now.round++; if (i === 4) { now.crown = 1; now.day = false; } table(now);
     await wait(1800); const alive = now.seats.filter(x => !x.out); if (alive.length === 1) { now.phase = 'won'; now.winner = alive[0].slot; table(now); return; } do now.turn = now.turn % 4 + 1; while (now.seats[now.turn - 1].out); table(now);
   }
 }
