@@ -63,7 +63,18 @@ export function overview(ctx, me, stats) {
   const line = stats.games ? `${number(stats.games)} ${t(stats.games === 1 ? 'game1' : 'games')}, ${number(stats.wins)} ${t(stats.wins === 1 ? 'win1' : 'wins')}, ${percent(stats.wins, stats.games)}` : t('Profile_NoGames');
   return [h('h1', { tabindex: -1, class: 'page-title' }, t('Home_Tab_Profile')), h('div', { class: 'two-pane' },
     h('div', { class: 'pane' }, hero, h('div', { class: 'ui-card list' }, h('a', { class: 'row', href: '#stats' }, ctx.icon('stats', 24), texts(t('Home_Tab_Stats'), line), image('ui_chevron.svg', 18)))),
-    h('div', { class: 'pane' }, section(t('session')), ctx.session(me), section(t('onlyInApp')), h('p', { class: 'ui-card muted' }, t('onlyInAppText')), h('button', { class: 'wide-button', onclick: ctx.logout }, t('logout'))))];
+    h('div', { class: 'pane' }, ctx.can('privacy') && me.privacy && [section(t('Profile_Privacy')), privacy(ctx, me)], section(t('session')), ctx.session(me), section(t('onlyInApp')), h('p', { class: 'ui-card muted' }, t(ctx.can('privacy') ? 'onlyInAppShort' : 'onlyInAppText')), h('button', { class: 'wide-button', onclick: ctx.logout }, t('logout'))))];
+}
+
+/** Dieselben Schalter wie PrivacyCard der App, gelten sofort. */
+function privacy(ctx, me) {
+  let queue = Promise.resolve();
+  const now = { ...me.privacy }, store = change => { Object.assign(now, change); queue = queue.then(async () => { if (await save(ctx, { privacy: change }, ['privacy']) && ctx.at('profile')) ctx.redraw(); }); return queue; };
+  const who = h('button', { class: 'row seat-rule' }), show = () => { const f = now.seat === 'friends'; who.replaceChildren(texts(t('Profile_WhoSeats'), t(f ? 'Profile_WhoSeats_FriendsHint' : 'Profile_WhoSeats_AllHint')), h('b', { class: 'gold-text' }, t(f ? 'Profile_WhoSeats_Friends' : 'Profile_WhoSeats_All')), image('ui_chevron.svg', 18)); };
+  who.onclick = async () => { const pick = await menu(t('Profile_WhoSeats'), [[t('Profile_WhoSeats_All'), 'all'], [t('Profile_WhoSeats_Friends'), 'friends']]); if (!pick || pick === now.seat) return; store({ seat: pick }); show(); };
+  show();
+  return h('div', { class: 'ui-card list' }, who, [['online', 'OnlineStatus'], ['stats', 'Stats'], ['remoteEdit', 'RemoteEdit'], ['groupInvites', 'AllowGroupInvites']].map(([field, key]) =>
+    h('label', { class: 'row' }, texts(t('Profile_Privacy_' + key), t(`Profile_Privacy_${key}Desc`)), toggle(now[field], t('Profile_Privacy_' + key), on => store({ [field]: on }), 'privacy-' + field))));
 }
 
 // ── Karte und Farben ────────────────────────────────────────────────────

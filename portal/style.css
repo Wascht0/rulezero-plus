@@ -79,6 +79,8 @@ footer a { color: var(--muted); padding: .6rem 0; }
 .tile span { color: var(--muted); display: block; margin-top: .35rem; }
 .rows > li { border-top: 1px solid var(--line); padding: .85rem 0; display: flex; align-items: center; gap: 1rem; }
 .rows > li:last-child { padding-bottom: 0; }
+.game-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 1rem; color: inherit; }
+.rows > li.linked { padding: 0; } .linked .game-row { padding: .85rem .6rem; margin: 0 -.6rem; border-radius: 12px; } .linked .game-row:hover { background: var(--button); text-decoration: none; }
 p + .rows { margin-top: .85rem; }
 .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .when { text-align: right; }
@@ -221,7 +223,7 @@ input[type=color]::-moz-color-swatch { border: 0; }
   .tile b { font-size: 2.1rem; }
   .card { padding: 1.1rem; border-radius: 18px; }
   .card.empty { padding: 2.5rem 1.1rem; }
-  .rows > li { flex-wrap: wrap; gap: .5rem .8rem; }
+  .rows > li, .game-row { flex-wrap: wrap; gap: .5rem .8rem; }
   .when { order: 3; width: 100%; text-align: left; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
   .pill { order: 2; }
   .pair-of { width: 100%; }

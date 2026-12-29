@@ -9,6 +9,8 @@ const smooth = p => p.map(([x, y], i) => i ? `C${(p[i - 1][0] + x) / 2} ${p[i - 
 const longMonth = m => new Intl.DateTimeFormat(language(), { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, m - 1, 1)));
 const shortMonth = m => month(`2026-${String(m).padStart(2, '0')}`);
 const date = iso => new Intl.DateTimeFormat(language(), { day: 'numeric', month: 'long' }).format(new Date(iso));
+export { games, wins, smooth, headline, NS, apart, duelArt, still };
+export const credits = () => line;
 export const emptyStage = (own, title, text, ...more) => h('section', { class: 'stage empty-stage' }, picture({ own, x: .68, y: .3, kind: 'fade-left' }), h('div', { class: 'on-stage' }, h('h1', { tabindex: -1 }, title), h('p', { class: 'lead' }, text), more));
 
 /** Bewegung beim ersten Zeigen; wer „Bewegung reduzieren“ eingestellt hat, sieht gleich das Ende. */
@@ -47,15 +49,16 @@ export function homePage(ctx, home) {
       h('p', { class: 'facts' }, [last.commander, last.rounds > 0 && t(last.rounds === 1 ? 'round1' : 'rounds', { n: last.rounds }), last.seconds > 0 && `${clock(last.seconds)} ${t('hours')}`].filter(Boolean).join(' · ')),
       h('a', { class: 'cta', href: can('game') ? '#game/' + last.id : '#games' }, t(can('game') ? 'relive' : 'all'))))
     : emptyStage(0, t('hello', { name: me.name }), t('noGamesText'));
-  const door = (href, cls, ...content) => h('a', { class: 'door ' + cls, href }, content), label = (title, text) => h('span', { class: 'door-text' }, h('b', null, title), text && h('span', null, text));
+  const door = (href, cls, ...content) => h('a', { class: 'door ' + cls, href, target: href.startsWith('#') ? null : '_blank', rel: href.startsWith('#') ? null : 'noopener' }, content), label = (title, text) => h('span', { class: 'door-text' }, h('b', null, title), text && h('span', null, text));
   const doors = [
     can('year') && year?.games > 0 && door('#year', 'd-year wide', picture({ name: 'Sonnenwächter', x: .72, y: .34, kind: 'fade-left' }), h('span', { class: 'door-text' }, h('b', { class: 'digits huge' }, year.year), h('b', null, t('yourYear')))),
     can('rivals') && rival && door('#rivals/' + rival.person.id, 'd-duel wide', duelArt(...apart(me, rival.person)), h('span', { class: 'duel-title' }, t('youAgainst', { name: rival.person.name })), h('b', { class: 'digits left' }, rival.wins), h('b', { class: 'digits right' }, rival.theirWins)),
     can('commanders') && commander && door('#commanders', '', picture({ card: commander.image, name: commander.name, x: .5, y: .3, zoom: 1.15 }), label(t('yourCommanders'), t('strongest'))),
     last && door('#games', '', picture({ name: 'Stimme des Waldes', x: .5, y: .3, zoom: 1.15 }), label(t('all'), games(year?.games ?? 0) + (year ? ` ${t('inYear', { year: year.year })}` : ''))),
+    can('tv') && door('tv/', 'd-tv', h('span', { class: 'mini-tv', 'aria-hidden': 'true' }, [1, 2, 3, 4].map(i => h('i', null, picture({ own: i - 1, x: .5, y: .36, zoom: 1.2 })))), label(t('toTv'), t('toTvHint'))),
     last && door('#stats', 'plain-door', h('span', { class: 'mini-bars', 'aria-hidden': 'true' }, [38, 62, 45, 80, 56, 92, 70].map(v => h('i', { css: { height: NS(v) } }))), label(t('stats'), t('statsHint'))),
   ].filter(Boolean);
-  return [hero, ctx.fresh, waiting, doors.length > 0 && h('div', { class: 'doors' }, doors), creditLineLater()];
+  return [hero, ctx.fresh, waiting, doors.length > 0 && h('div', { class: doors.filter(d => !d.classList.contains('wide')).length === 4 ? 'doors four' : 'doors' }, doors), creditLineLater()];
 }
 // Die Nennung muss vor den Bildern angemeldet sein, steht aber am Ende
 let line = null;

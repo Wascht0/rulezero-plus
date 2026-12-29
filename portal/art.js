@@ -40,7 +40,7 @@ export function picture({ card = null, own = null, name = '', zoom = 1, x = .5, 
     if (scryfall) img.addEventListener('error', () => { box.querySelector('.credit')?.remove(); fallback(); });
     box.replaceChildren(img);
   };
-  const fallback = () => show(`art/${own + 1}.jpg`, OWN[own], false);
+  const fallback = () => show(new URL(`art/${own + 1}.jpg`, import.meta.url).href, OWN[own], false);
   if (typeof card?.url === 'string' && CARD.test(card.url) && card.artist) { show(card.url, [.5, .32], true); credit(card.artist); } else fallback();
   return box;
 }
