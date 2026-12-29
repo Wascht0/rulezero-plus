@@ -5,5 +5,5 @@ export const CONFIG = {
   address: 'https://rulezeroplus.de/portal/',
   // Leer = Vorschau mit Beispieldaten. Zum Einschalten hier die Adresse der Serverfunktion eintragen
   // und denselben Server in index.html bei connect-src statt 'none' erlauben.
-  api: '',
+  api: 'https://cfksdivxgbcedksnkztd.supabase.co/functions/v1/web',
 };
