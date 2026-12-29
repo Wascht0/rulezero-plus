@@ -11,7 +11,11 @@ const de = {
   words: 'Deine 12 Wörter fragen wir hier nie ab. Gib sie auf keiner Webseite ein.', qrLabel: 'QR-Code zum Anmelden',
   validFor: 'Gilt noch', thenNew: 'Danach erscheint ein neuer Code.', codeLoading: 'Code wird geholt', newCode: 'Neuen Code zeigen', paused: 'Der Code ist abgelaufen.',
   scannedTitle: 'Code gescannt', scannedText: 'Bestätige jetzt auf deinem Handy. Dort muss dieselbe Zahl stehen:', cancel: 'Abbrechen',
-  deniedTitle: 'Auf dem Handy abgelehnt', deniedText: 'Dieser Browser wurde nicht angemeldet.', late: 'Das hat zu lange gedauert. Hier ist ein neuer Code.', stillTrying: 'Keine Verbindung. Wir versuchen es weiter.', otherScreen: 'Öffne diese Seite am besten am Computer oder Tablet. Mit demselben Handy kannst du den Code nicht scannen.',
+  deniedTitle: 'Auf dem Handy abgelehnt', deniedText: 'Dieser Browser wurde nicht angemeldet.', late: 'Das hat zu lange gedauert. Hier ist ein neuer Code.', stillTrying: 'Keine Verbindung. Wir versuchen es weiter.', otherScreen: 'Scanne diesen Code mit einem anderen Gerät, auf dem du in der App angemeldet bist.', back: 'Zurück',
+  phone: 'Handy', pad: 'iPad', tablet: 'Tablet', hereTitle: 'In der App anfangen', hereLead: 'Von dort öffnest du diese Seite und bist gleich angemeldet.', openApp: 'App öffnen',
+  here1: 'Profil öffnen', here1b: 'Du musst in der App angemeldet sein.', here2: '„Angemeldete Browser“ wählen', here2b: 'Unter Konto.', here3: '„Auf diesem {where} öffnen“ antippen', here3b: 'Kein Passwort nötig.', hereMissing: 'Den Knopf gibt es nicht? Dann aktualisiere die App.', otherDevice: 'Mit einem anderen Gerät scannen',
+  stayHere: 'Auf diesem Gerät angemeldet bleiben', entering: 'Du wirst angemeldet', enteredAs: 'Angemeldet als {name}',
+  switchTitle: 'Konto wechseln?', switchText: 'Hier ist {current} angemeldet. Aus der App kommst du als {name}.', switchYes: 'Als {name} anmelden', switchNo: 'Bei {name} bleiben', switchHint: 'Hast du das nicht selbst in der App geöffnet? Dann bleib beim bisherigen Konto.',
   scanTitle: 'Diesen Code scannst du in der App', scanText: 'Öffne {app}, geh auf Profil, Konto, „Angemeldete Browser“ und wähle „Im Browser anmelden“. Scanne den Code dort noch einmal.', toPage: 'Zur Anmeldung',
   hello: 'Hallo {name}', games: 'Spiele', wins: 'Siege', losses: 'Niederlagen', win: 'Sieg', loss: 'Niederlage', rate: 'Siegquote', kills: 'Kills', average: 'Std. im Schnitt', hours: 'Std.', game1: 'Spiel', win1: 'Sieg',
   recent: 'Letzte Spiele', all: 'Alle Spiele', more: 'Mehr laden', against: 'gegen {names}', rounds: '{n} Runden', round1: '1 Runde', noCommander: 'Ohne Commander', guests: '„Mitspieler“ ist, wer ohne Konto dabei war.',
@@ -27,7 +31,7 @@ const de = {
   remote: 'Du kannst ihn auch am Handy abmelden.', loading: 'Wird geladen', retry: 'Noch einmal', offlineTitle: 'Keine Verbindung', offlineText: 'Prüfe dein Internet und versuche es noch einmal.', failTitle: 'Das hat nicht geklappt',
   loggedOut: 'Du bist abgemeldet', loggedOutOffline: 'Hier abgemeldet, aber ohne Verbindung zum Server. Melde den Browser zur Sicherheit auch am Handy ab.', ended: 'Deine Anmeldung ist abgelaufen oder wurde am Handy beendet. Melde dich neu an.',
   e_offline: 'Keine Verbindung. Versuche es noch einmal.', e_rate_limited: 'Zu viele Versuche. Warte kurz.', e_account_blocked: 'Dieses Konto ist gesperrt.', e_name_empty: 'Bitte gib einen Namen ein.', e_name_too_long: 'Der Name ist zu lang.',
-  e_name_blocked: 'Dieser Name ist nicht erlaubt.', e_color_invalid: 'Diese Farbe geht nicht.', e_not_found: 'Das gibt es nicht mehr.', e_other: 'Das hat nicht geklappt. Versuche es später noch einmal.',
+  e_name_blocked: 'Dieser Name ist nicht erlaubt.', e_color_invalid: 'Diese Farbe geht nicht.', e_not_found: 'Das gibt es nicht mehr.', e_link_invalid: 'Dieser Link gilt nicht mehr. Öffne die Seite in der App noch einmal.', e_other: 'Das hat nicht geklappt. Versuche es später noch einmal.',
 };
 
 const en = {
@@ -41,7 +45,11 @@ const en = {
   words: 'We never ask for your 12 words here. Do not enter them on any website.', qrLabel: 'QR code for signing in',
   validFor: 'Valid for', thenNew: 'Then a new code appears.', codeLoading: 'Getting a code', newCode: 'Show a new code', paused: 'The code has expired.',
   scannedTitle: 'Code scanned', scannedText: 'Now confirm on your phone. It must show the same number:', cancel: 'Cancel',
-  deniedTitle: 'Declined on the phone', deniedText: 'This browser was not signed in.', late: 'That took too long. Here is a new code.', stillTrying: 'No connection. We keep trying.', otherScreen: 'It is best to open this page on a computer or tablet. You cannot scan the code with the same phone.',
+  deniedTitle: 'Declined on the phone', deniedText: 'This browser was not signed in.', late: 'That took too long. Here is a new code.', stillTrying: 'No connection. We keep trying.', otherScreen: 'Scan this code with another device where you are signed in to the app.', back: 'Back',
+  phone: 'phone', pad: 'iPad', tablet: 'tablet', hereTitle: 'Start in the app', hereLead: 'Open this page from there and you are signed in right away.', openApp: 'Open app',
+  here1: 'Open your profile', here1b: 'You need to be signed in to the app.', here2: 'Choose “Signed-in browsers”', here2b: 'Under Account.', here3: 'Tap “Open on this {where}”', here3b: 'No password needed.', hereMissing: 'No such button? Then update the app.', otherDevice: 'Scan with another device',
+  stayHere: 'Stay signed in on this device', entering: 'Signing you in', enteredAs: 'Signed in as {name}',
+  switchTitle: 'Switch account?', switchText: '{current} is signed in here. From the app you come as {name}.', switchYes: 'Sign in as {name}', switchNo: 'Stay with {name}', switchHint: 'Did you not open this from the app yourself? Then keep the current account.',
   scanTitle: 'Scan this code in the app', scanText: 'Open {app}, go to Profile, Account, “Signed-in browsers” and choose “Sign in to a browser”. Then scan the code there again.', toPage: 'Go to sign-in',
   hello: 'Hello {name}', games: 'Games', wins: 'Wins', losses: 'Losses', win: 'Win', loss: 'Loss', rate: 'Win rate', kills: 'Kills', average: 'hrs on average', hours: 'hrs', game1: 'Game', win1: 'Win',
   recent: 'Recent games', all: 'All games', more: 'Load more', against: 'against {names}', rounds: '{n} rounds', round1: '1 round', noCommander: 'No commander', guests: '“Player” is someone who joined without an account.',
@@ -57,7 +65,7 @@ const en = {
   remote: 'You can also sign it out on your phone.', loading: 'Loading', retry: 'Try again', offlineTitle: 'No connection', offlineText: 'Check your internet connection and try again.', failTitle: 'That did not work',
   loggedOut: 'You are signed out', loggedOutOffline: 'Signed out here, but without reaching the server. To be safe, sign this browser out on your phone too.', ended: 'Your sign-in has expired or was ended on your phone. Please sign in again.',
   e_offline: 'No connection. Please try again.', e_rate_limited: 'Too many attempts. Please wait a moment.', e_account_blocked: 'This account is blocked.', e_name_empty: 'Please enter a name.', e_name_too_long: 'The name is too long.',
-  e_name_blocked: 'This name is not allowed.', e_color_invalid: 'This colour does not work.', e_not_found: 'This no longer exists.', e_other: 'That did not work. Please try again later.',
+  e_name_blocked: 'This name is not allowed.', e_color_invalid: 'This colour does not work.', e_not_found: 'This no longer exists.', e_link_invalid: 'This link is no longer valid. Open the page from the app again.', e_other: 'That did not work. Please try again later.',
 };
 
 const TEXTS = { de, en }, KEY = 'portal.lang';

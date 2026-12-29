@@ -19,6 +19,9 @@ export function keepSession(value, stay) {
   token = value;
   guarded(() => (stay ? localStorage : sessionStorage).setItem(KEY, value));
 }
+/** Bleibt dieser Browser nach dem Schließen des Tabs angemeldet? */
+export const stays = () => guarded(() => localStorage.getItem(KEY)) === token && token !== null;
+export const setStays = on => { if (token) keepSession(token, on); };
 export function dropSession() {
   token = null;
   for (const store of stores) guarded(() => store().removeItem(KEY));
@@ -50,6 +53,12 @@ export async function newSecret() {
   const secret = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const sum = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)));
   return { secret, secretHash: Array.from(sum, b => b.toString(16).padStart(2, '0')).join('') };
+}
+
+/** 'phone', 'pad', 'tablet' oder null = Computer. */
+export function thisHandheld() {
+  const { device } = thisBrowser();
+  return device === 'iPhone' ? 'phone' : device === 'iPad' ? 'pad' : device === 'Android' ? (navigator.userAgent.includes('Mobile') ? 'phone' : 'tablet') : null;
 }
 
 export function thisBrowser() {

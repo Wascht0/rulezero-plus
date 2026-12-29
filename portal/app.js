@@ -1,15 +1,17 @@
 import { CONFIG } from './config.js';
-import { call, dropSession, hasSession, PREVIEW } from './api.js';
+import { call, dropSession, hasSession, keepSession, PREVIEW, setStays, stays, thisBrowser, thisHandheld } from './api.js';
 import { damageLines, legend, monthBars, ring } from './charts.js';
 import { isColor, shown, STANDARD } from './colors.js';
 import { h, icon } from './dom.js';
-import { loginView, stopLogin } from './login.js';
+import { hereView, loginView, stopLogin } from './login.js';
 import { clock, day, errorText, language, number, people, percent, person, setLanguage, t } from './text.js';
 
 const VIEWS = ['start', 'stats', 'profile'], PARTS = ['field', 'text', 'chip', 'chipText'], MAX_NAME = 40;
 const app = document.getElementById('app'), toastBox = document.getElementById('toast');
 const cache = new Map();                      // Aktion und Auswahl → Antwort
 let signedIn = false, view = 'start', turn = 0, main, filter = {}, draft = null, list = null, note = null, foreignCode = false, toastTimer;
+let visit = null;          // Einmal-Link aus der App: { link, ask } bis er eingelöst oder verworfen ist
+let byCode = false, fresh = false;   // am Handy doch der QR-Code; gerade per Link angemeldet
 
 // ── Rahmen ──────────────────────────────────────────────────────────────
 const brand = () => h('a', { class: 'brand', href: '#start' }, h('img', { src: 'logo.png', alt: '', width: 40, height: 40 }), CONFIG.name);
@@ -55,14 +57,19 @@ const key = ([action, data]) => action + JSON.stringify(data);
 async function open(focus = true) {
   const mine = ++turn, current = () => mine === turn;
   stopLogin();
-  if (location.hash.startsWith('#c=')) {   // fremder Code aus der Kamera: sofort aus der Adresse, nie benutzen
+  const arrived = window.portalArrived ?? (/^#[co]=/.test(location.hash) ? location.hash : null);   // open.js oder derselbe Tab
+  if (arrived) {
+    delete window.portalArrived;
     history.replaceState(null, '', location.pathname);
-    foreignCode = true;
-  } else if (location.hash) foreignCode = false;
+    foreignCode = arrived.startsWith('#c=');   // fremder Code aus der Kamera: nie benutzen
+    visit = !foreignCode && !PREVIEW ? { link: arrived.slice(3) } : null;
+  } else if (location.hash && focus && !visit?.sent) { foreignCode = false; visit = null; }
+  if (visit) return visit.ask ? askSwitch() : enterByLink();
   if (foreignCode) return scanInApp();
   if (!signedIn) return outside(focus);
   const wanted = location.hash.slice(1);
   view = wanted === 'games' || VIEWS.includes(wanted) ? wanted : 'start';
+  if (view !== 'start') fresh = false;
   title(t(view === 'games' ? 'all' : view));
   for (const link of app.querySelectorAll('nav a')) link.dataset.view === (view === 'games' ? 'start' : view) ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current');
 
@@ -101,11 +108,13 @@ function ended(e) {
   return true;
 }
 
+/** Nichts vom vorigen Konto bleibt stehen. */
+function forget() { cache.clear(); filter = {}; draft = null; list = null; fresh = false; byCode = false; }
+
 function leave(why) {
   dropSession();
   signedIn = false;
-  cache.clear();
-  filter = {}; draft = null; list = null; note = why;
+  forget(); note = why;
   history.replaceState(null, '', location.pathname);
   draw();
 }
@@ -125,14 +134,48 @@ function enter() {
   draw();
 }
 
+/** Einmal-Link aus der App einlösen. Ist hier ein anderes Konto angemeldet, sagt der Server nur beide Namen; gewechselt wird erst nach der Frage. */
+async function enterByLink(change = false) {
+  const mine = turn, now = visit;
+  title(t('entering'));
+  put(h('p', { class: 'loading', role: 'status' }, t('entering')));
+  try {
+    // Er gilt nur einmal: Wird die Seite währenddessen neu gezeichnet, wartet sie auf dieselbe Antwort
+    const answer = await (now.sent ??= call('enter', { link: now.link, ...thisBrowser(), ...(change ? { switch: true } : {}) }));
+    if (mine !== turn) return;
+    now.sent = null;
+    if (answer.state === 'other') { visit.ask = answer; return askSwitch(); }
+    visit = null;
+    if (answer.state === 'ok') { keepSession(answer.token, false); forget(); fresh = true; }
+    enter();
+    toast(t('enteredAs', { name: answer.name }));
+  } catch (e) {
+    if (mine !== turn) return;
+    now.sent = null;
+    if (e.code === 'offline') return put(trouble(e, () => { if (visit === now) enterByLink(change); }));
+    visit = null;
+    const why = errorText(e.code === 'bad_request' ? 'link_invalid' : e.code);
+    if (signedIn) { open(false); toast(why); } else { note = why; open(); }
+  }
+}
+
+function askSwitch() {
+  const { name, current } = visit.ask;
+  title(t('switchTitle'));
+  put(h('div', { class: 'welcome' }, icon('profile', 64), h('h1', { tabindex: -1 }, t('switchTitle')), h('p', { class: 'lead' }, t('switchText', { name, current })),
+    h('button', { class: 'gold big', onclick: () => { visit.ask = null; enterByLink(true); } }, t('switchYes', { name })), h('button', { onclick: () => { visit = null; open(); } }, t('switchNo', { name: current })), h('p', { class: 'small' }, t('switchHint'))));
+  main.querySelector('h1').focus({ preventScroll: true });
+}
+
 function outside(focus) {
   if (PREVIEW) {
     title(t('previewTitle'));
     put(h('div', { class: 'welcome' }, h('img', { src: 'logo.png', alt: '', width: 160, height: 160 }), h('h1', { tabindex: -1 }, t('previewTitle')), h('p', { class: 'lead' }, t('previewLead')),
       h('button', { class: 'gold big', onclick: enter }, t('previewButton')), h('p', { class: 'small' }, t('previewNote'))));
   } else {
-    title(t('loginTitle'));
-    put(loginView(note, enter));
+    const app = thisHandheld() && !byCode;
+    title(t(app ? 'hereTitle' : 'loginTitle'));
+    put(app ? hereView(note, () => { byCode = true; note = null; open(); }) : loginView(note, enter, () => { byCode = false; open(); }));
   }
   if (focus) main.querySelector('h1').focus({ preventScroll: true });
 }
@@ -149,6 +192,14 @@ const card = (heading, extra, ...content) => h('section', { class: 'card' }, h('
 const tile = (value, label, gold) => h('div', { class: 'card tile' }, h('b', { class: gold && 'gold-text' }, value), h('span', null, label));
 const rounds = n => n === 1 ? t('round1') : t('rounds', { n });
 const nobody = () => h('div', { class: 'card empty' }, h('h2', null, t('noGames')), h('p', null, t('noGamesText')));
+
+/** Nach dem Schließen des Tabs angemeldet bleiben? Aus, bis man es hier einschaltet. */
+function stayRow() {
+  const hint = h('p', { class: 'small' }), box = h('input', { type: 'checkbox', role: 'switch', id: 'stays', onchange: () => { setStays(box.checked); show(); } });
+  const show = () => { box.checked = stays(); hint.textContent = t(box.checked ? 'stayOn' : 'stayOff'); };
+  show();
+  return h('div', { class: 'stay' }, box, h('div', null, h('label', { for: 'stays' }, t(thisHandheld() ? 'stayHere' : 'stay')), hint));
+}
 
 const gameRow = g => h('li', null,
   h('span', { class: g.won ? 'pill won' : 'pill' }, t(g.won ? 'win' : 'loss')),
@@ -189,6 +240,7 @@ const table = (heads, rows) => h('table', null, heads && h('thead', null, h('tr'
 const BUILD = {
   start: (me, all, pending, recent) => [
     h('h1', { tabindex: -1 }, t('hello', { name: me.name })),
+    fresh && h('div', { class: 'card fresh' }, stayRow()),
     all.games > 0 && h('div', { class: 'tiles' }, tile(number(all.games), t(all.games === 1 ? 'game1' : 'games')), tile(number(all.wins), t(all.wins === 1 ? 'win1' : 'wins'), true), tile(percent(all.wins, all.games), t('rate'), true), tile(number(all.kills), t('kills')), tile(clock(all.seconds / all.games), t('average'))),
     h('div', { class: all.games || pending.games.length ? 'columns' : 'columns single' },
       pending.games.length ? h('div', { class: 'stack first' }, card(pending.games.length === 1 ? t('waiting1') : t('waitingN', { n: pending.games.length }), null, h('p', { class: 'small' }, t('waitingHint')), h('ul', { class: 'rows' }, pending.games.map(waitingRow))),
@@ -279,7 +331,7 @@ const BUILD = {
       h('div', { class: 'grid two profile' },
         h('div', { class: 'stack' }, h('section', { class: 'card' }, h('label', { class: 'h2', for: 'name' }, t('name')), name, problem), card(t('colors'), null, h('ul', { class: 'rows' }, colors.map(c => c.row)))),
         h('div', { class: 'stack' }, card(t('look'), null, field, reading, h('p', { class: 'small' }, t('lookCard'))),
-          h('p', { class: 'small quiet' }, t('everywhere')), own && card(t('session'), null, h('p', null, `${own.browser}, ${own.device}`), h('p', { class: 'small' }, t('since', { date: day(own.createdAt) })), h('p', { class: 'small' }, t('remote')))))];
+          h('p', { class: 'small quiet' }, t('everywhere')), own && card(t('session'), null, h('p', null, `${own.browser}, ${own.device}`), h('p', { class: 'small' }, t('since', { date: day(own.createdAt) })), h('p', { class: 'small' }, t('remote')), !PREVIEW && stayRow())))];
   },
 };
 
