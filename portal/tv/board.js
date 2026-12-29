@@ -126,6 +126,12 @@ function el(cls, css, kids, tag) {
 const box = (x, y, w, d, more) => Object.assign({ left: px(x), top: px(y), width: px(w), height: px(d) }, more);
 const cardUrl = image => image && /^https:\/\/cards\.scryfall\.io\/art_crop\//.test(image.url || '') && image.artist ? image.url : null;
 const symbols = cost => (String(cost || '').match(/\{[^}]+\}/g) || []).map(m => m.slice(1, -1).toLowerCase().replace(/\//g, '')).filter(s => /^[a-z0-9]{1,4}$/.test(s)).slice(0, 16);
+/** Die Commander-Steuer steht am Tisch schon in den Manakosten: 2 mehr je Tod. */
+function taxed(cost, deaths) {
+  const all = symbols(cost); if (!deaths || !cost) return all;
+  const i = all.findIndex(s => /^\d+$/.test(s)), sum = (i < 0 ? 0 : Number(all[i])) + deaths * 2, shown = String(Math.min(20, sum));   // höhere Symbole gibt es nicht
+  return i < 0 ? [shown].concat(all) : all.map((s, n) => n === i ? shown : s);
+}
 const counterFile = (kind, dark) => kind === 'Poison' ? 'poison.png' : (kind === 'Tax' ? 'table_skull' : 'table_ct_' + kind.toLowerCase()) + (dark ? '_dark' : '') + '.svg';
 
 /** Kürzeste eindeutige Namen wie PlayerShortLabels. */
@@ -169,15 +175,23 @@ class Field {
     this.picture(s, c, W, D, framed && !gone, o);
     this.used = [];
     const out = [];
+    const poison = o.counters && o.counters.Poison || 0;
     if (!gone) {
+      if (poison && !framed) out.push(el('bd-sea', { height: px(D * Math.min(1, poison * .088)) }));   // Kartenbilder werden nie eingefärbt
       if (s.name) out.push(el('bd-score digits', { top: px(l.middle - o.score * .337), 'font-size': px(o.score), opacity: o.resting ? .4 : null }, (o.life < 0 ? '−' : '') + Math.abs(o.life)));
       this.bar(out, s, o, W, D);
       if (o.framed && c.creditInk) this.credit(out, o, c, D);
-    } else out.push(el('bd-dead', { 'padding-top': o.disc === 'top' ? px(o.reach) : null, 'padding-bottom': o.disc === 'belowMiddle' ? px(o.reach) : null }, el('', null, [this.icon('table_skull.svg', o.disc === 'top' || o.disc === 'belowMiddle' ? 110 : 130, { opacity: .85 }), el('', null, this.words('out'))])));
+    } else { const why = this.why(s, o); out.push(el('bd-dead', { 'padding-top': o.disc === 'top' ? px(o.reach) : null, 'padding-bottom': o.disc === 'belowMiddle' ? px(o.reach) : null }, el('', null, [this.icon('table_skull.svg', o.disc === 'top' || o.disc === 'belowMiddle' ? 110 : 130, { opacity: .85 }), el('', null, this.words('out')), why && el('bd-why', { color: why[1] }, why[0])]))); }
     this.header(out, s, o, gone);
     this.front.textContent = ''; out.forEach(e => this.front.appendChild(e));
     this.icons = {}; this.used.forEach(u => { (this.icons[u[0]] = this.icons[u[0]] || []).push(u[1]); });
     this.change(o, s, W);
+  }
+
+  /** Grund, soweit er aus dem Stand folgt; aufgegeben oder unbekannt: nichts. */
+  why(s, o) {
+    const hit = o.dealt.filter(x => Math.max.apply(null, x.damage) >= 21)[0], poison = o.counters && o.counters.Poison || 0;
+    return hit ? [this.words('dead_commander').replace('{n}', Math.max.apply(null, hit.damage)).replace('{by}', () => hit.name), MUTED] : poison >= 10 ? [this.words('dead_poison').replace('{n}', poison), '#B6F04A'] : typeof s.life === 'number' && s.life <= 0 ? [this.words('dead_life'), '#FFB08A'] : null;
   }
 
   picture(s, c, W, D, framed, o) {
@@ -202,7 +216,7 @@ class Field {
   /** Krone, Name, Mana und Commander; liegt die Scheibe links oben, steht alles rechtsbündig neben ihr. */
   header(out, s, o, gone) {
     const l = o.layout, c = o.colors, crown = o.crowns && !gone, max = l.nameMax, end = o.disc === 'corner' && o.discLeft;
-    const first = symbols(s.mana), second = symbols(s.partner && s.partner.mana), all = first.concat(second), names = [s.commander, s.partner && s.partner.name].filter(Boolean).join(' + '), size = l.mana[0], step = size + l.mana[1], manaWide = all.length ? all.length * step + (first.length && second.length ? size * .5 : 0) : 0;
+    const first = o.mana, second = o.mana2, all = first.concat(second), names = [s.commander, s.partner && s.partner.name].filter(Boolean).join(' + '), size = l.mana[0], step = size + l.mana[1], manaWide = all.length ? all.length * step + (first.length && second.length ? size * .5 : 0) : 0;
     const flat = o.disc === 'top' || o.disc === 'belowMiddle', room = Math.min(max - manaWide - 8, flat ? o.W / 2 - o.score * Math.max(2, String(o.life).length) * .26 - l.pad - l.buttons - manaWide - 30 : 1e9), named = !!names && room >= 170 && !gone, info = gone || !all.length && !named ? 0 : all.length ? size : 23;
     const line = l.nameFont * 1.48, cap = l.nameFont * .607, tall = cap + (info ? l.nameFont * .25 + info : 0), y = l.slim ? 4 : (l.button - tall) / 2;
     const block = el('bd-words', null, [
@@ -329,21 +343,22 @@ export function gameBoard(say, guest) {
       if (!s) { f.key = ''; f.pictures = ''; f.life = undefined; f.art.textContent = f.front.textContent = ''; Object.assign(f.root.style, { left: px(rect[0]), top: px(rect[1]), width: px(rect[2]), height: px(rect[3]), background: '#151C31' }); f.root.className = 'bd-field'; return; }
       const turn = turned ? facing(slot, players, long) : 0, full = p[2] === 2, high = slot <= 2 && p[1] === 0, sideways = turn % 180 !== 0, readW = sideways ? rect[3] : rect[2], depth = sideways ? rect[2] : rect[3];
       const place4 = full ? (turn === 0 && high ? 'belowMiddle' : 'top') : turn === 0 && high ? 'below' : 'corner', leftHalf = slot % 2 === 1, discLeft = full ? false : turn === 90 ? !high : turn === -90 ? high : turn === 180 ? leftHalf : !leftHalf;
-      const field = color(s), given = s.colors || {}, chipHex = isHex(given.chip) ? given.chip : '#050812', alpha = given.alpha >= 0 && given.alpha <= 1 && given.alpha !== null && given.chip ? Number(given.alpha) : .42, chipText = isHex(given.chipText) ? given.chipText : IVORY;
-      const cards = f.cards(s), framed = cards.length > 0, text = isHex(given.text) ? given.text : framed ? IVORY : inkOn(field), under = framed ? [.2, .2, .2] : channels(field), seen = light(channels(chipHex).map((v, i) => v * alpha + under[i] * (1 - alpha)));
+      const field = color(s), given = s.colors || {}, own = isHex(given.chip), chipText = isHex(given.chipText) ? given.chipText : IVORY;
+      const cards = f.cards(s), framed = cards.length > 0, chipHex = own ? given.chip : framed ? field : '#050812', alpha = !own ? (framed ? .86 : .42) : typeof given.alpha === 'number' ? clamp(given.alpha, 0, 1) : 1, text = isHex(given.text) ? given.text : framed ? IVORY : inkOn(field), under = framed ? [.2, .2, .2] : channels(field), seen = light(channels(chipHex).map((v, i) => v * alpha + under[i] * (1 - alpha)));
       const colors = { field, text, small: isHex(given.small) ? given.small : text, chip: rgba(chipHex, alpha), chipText, dark: ratio(seen, 0) > ratio(seen, 1), creditInk: inkOn(field) };
       const hasCounters = !!s.counters, counters = {}, order = [], hidden = {};
       KINDS.concat('PartnerTax').forEach(kind => { const n = hasCounters ? Math.max(0, whole(s.counters[kind], 9999)) : 0; if (n) counters[kind] = n; });
       if (data.storm > 0) counters.Storm = whole(data.storm, 9999);
       (Array.isArray(s.order) ? s.order : []).forEach(e => { const kind = String(e).replace(/^-/, ''); if (KINDS.indexOf(kind) < 0 || order.indexOf(kind) >= 0) return; order.push(kind); if (String(e)[0] === '-') hidden[kind] = true; });
       KINDS.forEach(kind => { if (order.indexOf(kind) < 0) order.push(kind); });
-      const main = !hidden.Poison || counters.Poison ? 'Poison' : order.filter(kind => !hidden[kind] && kind !== 'Initiative')[0] || null, own = kind => kind !== 'Poison' && kind !== 'Storm' && kind !== main && (counters[kind] || kind === 'Tax' && counters.PartnerTax);
-      const singles = (Array.isArray(s.bar) ? s.bar.filter((kind, i, all) => KINDS.indexOf(kind) >= 0 && all.indexOf(kind) === i) : []).filter(own); order.forEach(kind => { if (own(kind) && singles.indexOf(kind) < 0) singles.push(kind); });
+      const main = !hidden.Poison || counters.Poison ? 'Poison' : order.filter(kind => !hidden[kind] && kind !== 'Initiative')[0] || null, alone = kind => kind !== 'Poison' && kind !== 'Storm' && kind !== main && (counters[kind] || kind === 'Tax' && counters.PartnerTax);
+      const singles = (Array.isArray(s.bar) ? s.bar.filter((kind, i, all) => KINDS.indexOf(kind) >= 0 && all.indexOf(kind) === i) : []).filter(alone); order.forEach(kind => { if (alone(kind) && singles.indexOf(kind) < 0) singles.push(kind); });
       const others = seated.filter(x => x.slot !== slot).map(x => { const dealt = s.damage && s.damage[x.slot]; return { slot: x.slot, name: guest(x.name), short: names[x.slot], color: color(x), out: !!x.out, damage: (Array.isArray(dealt) && dealt.length ? dealt : [0]).slice(0, 2).map(v => Math.max(0, whole(v, 999))) }; });
       const hasTable = !!s.damage && others.length > 0, pad = framed ? 26.2 : 20, away = Math.max(0, reach + 12 - pad), tight = readW - 2 * pad - away < 2 * 184 + GAP, inset = place4 === 'below' && !tight ? away : 0, lift = place4 === 'below' && tight ? reach - 10 : 0, life = whole(s.life, 9999), bar = barFor(readW - 2 * pad, hasTable, hasCounters ? singles.length : 0, depth, inset, framed);
-      const layout = measure({ W: readW, D: depth, reach, inset, lift, disc: place4, name: guest(s.name), crown: !!data.crowns || data.crown > 0, bar, singles: singles.length > 0, digits: String(life).length, mana: symbols(s.mana).length + symbols(s.partner && s.partner.mana).length, framed });
+      const mana = taxed(s.mana, counters.Tax), mana2 = taxed(s.partner && s.partner.mana, counters.PartnerTax);
+      const layout = measure({ W: readW, D: depth, reach, inset, lift, disc: place4, name: guest(s.name), crown: !!data.crowns || data.crown > 0, bar, singles: singles.length > 0, digits: String(life).length, mana: mana.length + mana2.length, framed });
       const points = s.points === undefined || s.points === null ? null : whole(s.points, 9999);
-      list.push({ slot, f, s: Object.assign({}, s, { name: guest(s.name) }), points, color: field, o: { W: readW, rect, turn, disc: place4, discLeft, inset, lift, reach, players, layout, bar, colors, framed, life, others, table: hasTable, counters: hasCounters ? counters : null, order, hidden, main, singles, buttons: singles.slice(0, bar.room), crowns: !!data.crowns || data.crown > 0, crown: data.crown === slot, mud: Number(s.mud) || 0, resting, game: data.game || '',
+      list.push({ slot, f, s: Object.assign({}, s, { name: guest(s.name) }), points, color: field, o: { W: readW, rect, turn, disc: place4, discLeft, inset, lift, reach, players, layout, bar, colors, framed, life, others, dealt: s.damage ? others : [], table: hasTable, counters: hasCounters ? counters : null, order, hidden, main, mana, mana2, singles, buttons: singles.slice(0, bar.room), crowns: !!data.crowns || data.crown > 0, crown: data.crown === slot, mud: Number(s.mud) || 0, resting, game: data.game || '',
         current: won ? data.winner === slot : data.phase !== 'paused' && data.turn === slot && !s.out, quiet: won && data.winner > 0 && data.winner !== slot, again: draw }, digits: Math.max(2, String(life).length), single: singles.length > 0 && !bar.above });
     });
     // Gleich viele Ziffern sind auf gleich großen Feldern gleich groß, wie am Tisch; dort liegen sich die Felder genau gegenüber
