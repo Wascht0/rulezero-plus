@@ -2,7 +2,7 @@
 export const CONFIG = {
   name: 'Voodra',
   // Steht im QR-Code. Die App öffnet nur Codes mit dieser Adresse.
-  address: 'https://rulezeroplus.de/portal/',
+  address: 'https://voodra.de/portal/',
   // „App öffnen“ auf iPhone und iPad. Öffnet nur die App, ohne Code und ohne Wirkung; nie etwas anhängen.
   app: 'rulezeroplus://',
   // Leer = Vorschau mit Beispieldaten. Zum Einschalten hier die Adresse der Serverfunktion eintragen
