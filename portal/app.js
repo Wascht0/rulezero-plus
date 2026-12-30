@@ -41,7 +41,7 @@ function menu() {
   nav.setAttribute('aria-label', t('nav'));
   nav.replaceChildren(...[...MENU.filter(([v]) => can(PAGES[v].needs)), ...(MENU.every(([v]) => !can(PAGES[v].needs) || !PAGES[v].needs) ? [['stats', 'stats']] : [])]
     .map(([v, text]) => h('a', { href: '#' + v, 'data-view': v, class: LATE.includes(v) && can('rulesets') ? 'late' : null }, icon(v), h('span', null, t(text)))), ...(can('rulesets') ? [h('a', { href: '#more', 'data-view': 'more', class: 'more-link' }, icon('more'), h('span', null, t('moreNav')))] : []));
-  who.replaceChildren(...(me ? [face({ name: me.name, look: me.profile?.commander?.name ?? me.name, image: me.profile?.commander?.image }), h('span', { class: 'me-name' }, h('span', { class: 'hidden' }, t('account') + ': '), me.name)] : []));
+  who.replaceChildren(...(me ? [face({ name: me.name, look: me.profile?.commander?.name ?? me.name, image: me.profile?.commander?.image }), h('span', { class: 'me-name', title: me.name }, h('span', { class: 'hidden' }, t('account') + ': '), me.name)] : []));
   const at = PAGES[view]?.under ?? view;
   for (const link of [...nav.children, who]) if (link.dataset.view === at || view === 'stats' && link.dataset.view === 'stats') link.setAttribute('aria-current', 'page'); else link.removeAttribute('aria-current');
   nav.querySelector('.more-link')?.classList.toggle('inside-more', LATE.includes(at));

@@ -1,4 +1,5 @@
 import { CONFIG } from './config.js';
+import { sorted } from './names.js';
 import { previewCall } from './preview.js';
 
 export const PREVIEW = !CONFIG.api;
@@ -28,7 +29,7 @@ export function dropSession() {
 }
 
 export async function call(action, data = {}) {
-  if (PREVIEW) return previewCall(action, data);
+  if (PREVIEW) return sorted(await previewCall(action, data));
   const mine = token;
   let response, body = null;
   try {
@@ -41,7 +42,7 @@ export async function call(action, data = {}) {
   } catch {
     throw new ApiError('offline');
   }
-  if (response.ok && body && !body.error) return body;
+  if (response.ok && body && !body.error) return sorted(body);
   throw new ApiError(typeof body?.error === 'string' ? body.error : 'server_error', body?.set ?? null);   // bei „conflict“ der Stand vom Server
 }
 

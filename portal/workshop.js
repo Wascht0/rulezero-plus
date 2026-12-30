@@ -1,12 +1,12 @@
 // Regelset-Werkstatt: bauen, proben, drucken. Regeln, Auslöser, Vorlagen und Symbole kommen aus der App (catalog.js).
 import { call, PREVIEW } from './api.js';
-import { seat } from './art.js';
 import { CATALOG } from './catalog.js';
 import { ask, confirm, menu } from './dialog.js';
 import { h, s } from './dom.js';
 import { image } from './field.js';
+import { tones } from './names.js';
 import { sortable } from './sort.js';
-import { errorText, language, number, person, t } from './text.js';
+import { errorText, language, number, people, person, t } from './text.js';
 
 const RULES = new Map(CATALOG.rules.map(r => [r.id, r])), TRIGGERS = new Map(CATALOG.triggers.map(x => [x.id, x])), ICONS = new Map(CATALOG.icons.map(i => [i.id, i]));
 const say = both => both?.[language()] ?? both?.de ?? '', words = (key, ...values) => values.reduce((text, v, i) => text.replace(`{${i}}`, v), t(key));
@@ -65,35 +65,52 @@ async function discard(ctx, set, changedSince) {
 export function setPage(ctx, data, key = 'new') {
   if (data && !data.readable && !(draft?.key === key && changed())) { draft = null; return [h('div', { class: 'card empty' }, h('h1', { tabindex: -1 }, data.name), h('p', null, t('newerApp')), h('a', { class: 'button-like', href: '#rulesets' }, t('rulesetsNav')), h('button', { class: 'danger', onclick: () => discard(ctx, data, ctx.redraw) }, t('deleteSet')))]; }
   if (!draft || draft.key !== key || data && !changed()) { const now = data ? content(data) : begin(key); if (data || draft?.key !== key) draft = { key, id: data?.id ?? null, version: data?.version, shared: !!data?.shared, subscribers: data?.subscribers ?? 0, saved: now, now: copy(now), before: [] }; }
-  const d = draft, stale = h('p', { class: 'stale', role: 'status', hidden: !data || !d.id || data.version === d.version }, t('staleHint')); let result = null, timer = null, turn = 0;
-  const plates = h('div'), side = h('section', { class: 'trial', 'aria-live': 'polite' }), paper = h('div', { class: 'paper' }), share = h('div', { class: 'share-box' }), save = h('button', { class: 'cta', onclick: () => store() }), undo = round('ui_undo.svg', t('Sets_Undo'), () => { d.now = d.before.pop(); name.value = d.now.name; paint(); });
-  const name = h('input', { type: 'text', class: 'set-name', maxlength: 40, value: d.now.name, 'aria-label': t('nameOfSet'), spellcheck: 'false', autocomplete: 'off', oninput: () => { d.now.name = name.value; bar(); drawPaper(); } });
+  const d = draft, stale = h('p', { class: 'stale', role: 'status', hidden: !data || !d.id || data.version === d.version }, t('staleHint')); let result = null, timer = null, turn = 0, game = null, said = null, naming = false;
+  const plates = h('div'), side = h('section', { class: 'trial', id: 'trial' }), state = h('p', { class: 'bench-state', role: 'status' }), paper = h('div', { class: 'paper' }), share = h('div', { class: 'share-box' }), save = h('button', { class: 'cta', onclick: () => store() }), undo = h('button', { class: 'undo', onclick: () => { if (!d.before.length) return; d.now = d.before.pop(); naming = false; said = null; name.value = d.now.name; paint(); } }, image('ui_undo.svg', 20), h('span', null, t('Sets_Undo')));
+  const name = h('input', { type: 'text', class: 'set-name', maxlength: 40, value: d.now.name, 'aria-label': t('nameOfSet'), spellcheck: 'false', autocomplete: 'off', onblur: () => { naming = false; }, onkeydown: e => { if (e.key === 'Enter') name.blur(); },
+    oninput: () => { if (!naming) { d.before.push(copy(d.now)); naming = true; } d.now.name = name.value; said = null; fitName(); bar(); drawPaper(); } });
+  /** Lange Namen kleiner statt abgeschnitten. */
+  const fitName = () => { name.style.fontSize = ''; if (!name.isConnected || !name.clientWidth) return; const look = getComputedStyle(name), pad = parseFloat(look.paddingLeft) + parseFloat(look.paddingRight), room = name.clientWidth - pad; let size = parseFloat(look.fontSize); while (name.scrollWidth > name.clientWidth + 1 && size > 14) { size = Math.max(14, Math.min(size - 1, Math.floor(size * room / (name.scrollWidth - pad)))); name.style.fontSize = `${size}px`; } };
   const icon = h('button', { class: 'set-icon head-icon', 'aria-label': t('Sets_Icon'), title: t('Sets_Icon'), onclick: async () => { const pick = await chooseIcon(d.now.icon); if (pick) step(() => { d.now.icon = pick; }); } });
   /** Jede Änderung ist ein Schritt, der sich zurücknehmen lässt. */
-  const step = change => { d.before.push(copy(d.now)); if (d.before.length > 60) d.before.shift(); change(); paint(); };
+  const step = (change, note = null) => { naming = false; d.before.push(copy(d.now)); if (d.before.length > 60) d.before.shift(); change(); said = note; paint(); };
 
   const gone = h('button', { class: 'danger', onclick: () => remove() }, t('deleteSet'));
   function bar() {
     gone.hidden = !d.id;
     const empty = !d.now.rules.length && !d.now.custom.length, same = d.id && !changed();
-    save.textContent = t(same ? 'noChange' : d.shared ? 'saveSetShared' : 'saveSet'); save.disabled = same || empty; save.title = empty ? t('noRule') : ''; undo.disabled = !d.before.length;
+    save.textContent = t(d.shared ? 'saveSetShared' : 'saveSet'); save.disabled = same || empty; undo.disabled = !d.before.length;
+    state.textContent = said ?? (empty ? t('noRule') : same ? t('allSaved') : t('unsaved')); state.className = same && !said ? 'bench-state' : 'bench-state open';
     drawShare();
   }
-  function paint() { icon.replaceChildren(iconOf(d.now.icon, 40)); drawPlates(); bar(); drawPaper(); probe(); }
+  function paint() { icon.replaceChildren(iconOf(d.now.icon, 40)); fitName(); drawPlates(); bar(); drawPaper(); probe(); }
 
-  function drawPlates(focus) {
-    const unknown = new Set((result?.unknown ?? []).map(u => u.rule ?? u.custom));
+  function drawPlates() {
     const row = (r, i, own) => {
       const label = title(r, own), field = h('input', { type: 'number', min: 1, max: 999, value: r.points, inputmode: 'numeric', 'aria-label': t('pointsOf', { name: label }) }), set = v => { const n = clamp(Math.round(Number(v)) || 1, 1, 999); if (n === r.points) { field.value = n; return; } step(() => { d.now[own ? 'custom' : 'rules'][i].points = n; }); };
-      field.addEventListener('change', () => set(field.value)); field.addEventListener('focus', () => field.select()); field.style.width = `${String(r.points).length + .25}ch`; field.addEventListener('input', () => { field.style.width = `${Math.max(1, field.value.length) + .25}ch`; });
-      const known = !unknown.has(own ? i : r.id);
-      return h('li', { class: `plate ${own ? 'own' : ''} ${known ? '' : 'later'}` }, h('button', { class: 'grip', 'aria-label': `${label}: ${t('Profile_MoveCounter')}` }, image('ui_grip.svg', 22)), h('button', { class: 'plate-name', onclick: () => edit(i, own) }, h('b', null, label), h('small', null, known ? detail(r, own) : t('later'))),
-        h('span', { class: minus(r, own) ? 'plate-points minus' : 'plate-points' }, h('button', { 'aria-label': t('fewer'), disabled: r.points <= 1, onclick: () => set(r.points - 1) }, '−'), h('span', { class: 'value' }, minus(r, own) && h('i', { 'aria-hidden': 'true' }, '−'), field), h('button', { 'aria-label': t('morePoints'), disabled: r.points >= 999, onclick: () => set(r.points + 1) }, '+')), round('ui_close.svg', t('takeOut', { name: label }), () => step(() => { d.now[own ? 'custom' : 'rules'].splice(i, 1); }), 'bare'));
+      field.addEventListener('change', () => set(field.value)); let entered = false; field.addEventListener('focus', () => { entered = true; field.select(); }); field.addEventListener('click', () => { if (entered) setTimeout(() => field.select()); entered = false; });   // Safari hebt die Auswahl beim Loslassen auf
+      field.addEventListener('keydown', e => { if (e.key === 'Enter') field.blur(); }); field.style.width = `${String(r.points).length + .25}ch`; field.addEventListener('input', () => { field.style.width = `${Math.max(1, field.value.length) + .25}ch`; });
+      return h('li', { class: own ? 'plate own' : 'plate' }, h('button', { class: 'grip', 'aria-label': `${label}: ${t('Profile_MoveCounter')}` }, image('ui_grip.svg', 22)), h('button', { class: 'plate-name', onclick: () => edit(i, own) }, h('b', null, label), h('small', null, detail(r, own))),
+        h('span', { class: minus(r, own) ? 'plate-points minus' : 'plate-points' }, hold('−', 'fewer', -1, r, field, set), h('span', { class: 'value' }, minus(r, own) && h('i', { 'aria-hidden': 'true' }, '−'), field), hold('+', 'morePoints', 1, r, field, set)), round('ui_close.svg', t('takeOut', { name: label }), () => { step(() => { d.now[own ? 'custom' : 'rules'].splice(i, 1); }, t('removed', { name: label })); const left = plates.querySelectorAll('.plate'); (left[Math.min(i + (own ? d.now.rules.length : 0), left.length - 1)]?.querySelector('.bare') ?? undo).focus({ preventScroll: true }); }, 'bare'));
     };
     const list = (kind, own) => { const ul = h('ul', { class: 'plates' }, d.now[kind].map((r, i) => row(r, i, own))); sortable(ul, (from, to, keep) => { step(() => { const [x] = d.now[kind].splice(from, 1); d.now[kind].splice(to, 0, x); }); if (keep) plates.querySelectorAll(own ? '.own .grip' : '.plate:not(.own) .grip')[to]?.focus(); }); return ul; };
     const both = d.now.rules.length && d.now.custom.length, at = document.activeElement, held = plates.contains(at) && at.type === 'number' ? [...plates.querySelectorAll('input')].indexOf(at) : -1;
     plates.replaceChildren(...[!d.now.rules.length && !d.now.custom.length && h('p', { class: 'on-wood' }, t('Sets_EmptyText')), d.now.rules.length > 0 && list('rules', false), both && h('h2', { class: 'own-title' }, t('Rules_Own')), d.now.custom.length > 0 && list('custom', true)].filter(Boolean));
     if (held >= 0) plates.querySelectorAll('input')[held]?.focus({ preventScroll: true });
+  }
+
+  /** Tippen ändert um 1, halten zählt weiter, erst langsam, dann in Fünfern. Alles zusammen ist ein Schritt für „Rückgängig“. */
+  function hold(sign, label, by, r, field, set) {
+    const b = h('button', { 'aria-label': t(label), title: t('holdHint'), disabled: by < 0 ? r.points <= 1 : r.points >= 999 }, sign);
+    let clock = 0, n = 0, value = 0;
+    const show = () => { field.value = value; field.style.width = `${String(value).length + .25}ch`; };
+    const more = () => { n++; value = clamp(n < 9 ? value + by : (by > 0 ? Math.floor(value / 5) + 1 : Math.ceil(value / 5) - 1) * 5, 1, 999); show(); clock = setTimeout(more, n < 9 ? 150 : 110); };
+    const stop = () => { clearTimeout(clock); clock = 0; };
+    b.addEventListener('pointerdown', e => { if (e.button) return; n = 0; value = r.points; clock = setTimeout(more, 420); });
+    for (const type of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(type, () => { const held = n > 0; stop(); if (held) set(value); });
+    b.addEventListener('contextmenu', e => e.preventDefault());
+    b.addEventListener('click', () => { if (n > 0) { n = 0; return; } const kind = by < 0 ? 0 : 1, at = [...plates.querySelectorAll('.plate-points')].indexOf(b.closest('.plate-points')); set(r.points + by); plates.querySelectorAll('.plate-points')[at]?.querySelectorAll('button')[kind]?.focus({ preventScroll: true }); });
+    return b;
   }
 
   async function edit(i, own) {
@@ -119,26 +136,43 @@ export function setPage(ctx, data, key = 'new') {
     if (!d.now.rules.length && !d.now.custom.length) { result = null; drawTrial(); return; }
     side.classList.add('waiting-trial');
     timer = setTimeout(async () => {
-      try { const r = await call('trial', { rules: d.now.rules, custom: d.now.custom }); if (mine !== turn || !side.isConnected) return; const before = JSON.stringify(result?.unknown); result = r; drawTrial(); if (JSON.stringify(r.unknown) !== before && !plates.querySelector('.held')) drawPlates(); }
-      catch (e) { if (mine !== turn || ctx.ended(e)) return; side.replaceChildren(h('p', { class: 'muted' }, t('trialOff'))); }
+      try { const r = await call('trial', { rules: d.now.rules, custom: d.now.custom, ...(game ? { gameId: game } : {}) }); if (mine !== turn || !side.isConnected) return; result = r; drawTrial(); }
+      catch (e) { if (mine !== turn || ctx.ended(e)) return; if (game && e.code === 'not_found') { game = null; return probe(); } side.replaceChildren(h('p', { class: 'muted' }, t('trialOff'))); }
       finally { if (mine === turn) side.classList.remove('waiting-trial'); }
     }, result ? 500 : 0);
   }
+  const dateOf = iso => new Intl.DateTimeFormat(language(), { day: 'numeric', month: 'long' }).format(new Date(iso));
+  /** Andere Spiele für die Probe, sobald der Server sie nennt. */
+  function choice() {
+    const list = result.games ?? [];
+    if (list.length < (result.game ? 2 : 1)) return null;
+    const pick = h('select', { onchange: () => { game = pick.value; probe(); } }, !result.game && h('option', { value: '' }, '–'), list.map(g => { const o = h('option', { value: g.id }, [dateOf(g.startedAt), g.others?.length && t('against', { names: people(g.others) })].filter(Boolean).join(', ')); o.selected = g.id === result.game?.id; return o; }));
+    return h('label', { class: 'trial-pick' }, t('trialPick'), pick);
+  }
+  const calm = (title, text) => side.replaceChildren(...[h('div', { class: 'trial-calm' }, image('ui_set_sanduhr.svg', 44), h('div', null, h('h2', { class: 'verdict' }, title), h('p', { class: 'muted' }, text)))].concat(result && choice() || []));
   function drawTrial() {
     side.classList.remove('waiting-trial');
-    if (!d.now.rules.length && !d.now.custom.length) return side.replaceChildren(h('h2', { class: 'verdict' }, t('trialEmpty')));
+    if (!d.now.rules.length && !d.now.custom.length) return calm(t('trialEmpty'), t('Sets_EmptyText'));
     if (!result) return;
-    if (!result.game) return side.replaceChildren(h('h2', { class: 'verdict' }, t('trialNone')), h('p', { class: 'muted' }, t('trialNoneText')));
-    const first = result.players.filter(p => p.placeAfter === 1), was = result.players.filter(p => p.placeBefore === 1), tone = toneOf(result.players), names = first.map(p => person(p.name));
-    const same = first.length === 1 && was.length === 1 && was[0] === first[0], [before, after] = t(first.length > 1 ? 'trialTie' : same ? 'trialSame' : 'trialWin').split('{name}');
-    const verdict = h('h2', { class: 'verdict' }, before, first.map((p, i) => [i > 0 && (i === first.length - 1 ? ` ${t('and')} ` : ', '), h('span', { css: { color: tone.get(p.slot) } }, names[i])]), after);
-    const label = u => u.rule ? say(RULES.get(u.rule)?.name) : nameOf(d.now.custom[u.custom] ?? {}), date = new Intl.DateTimeFormat(language(), { day: 'numeric', month: 'long' }).format(new Date(result.game.startedAt)), moving = result.rules.filter(r => r.share > 0), colors = ['#F2C14E', '#8D6FD6', '#5C78C8', '#45C78B', '#E07A5F', '#4CC9D6', '#C5CF5A'];
-    side.replaceChildren(...[h('p', { class: 'over' }, t('trialLead', { date })), verdict, slopes(result.players, tone), result.unknown.length > 0 && h('p', { class: 'muted' }, t('unknownRules', { names: result.unknown.map(label).join(', ') })),
-      moving.length > 0 && h('div', { class: 'shares' }, h('h3', null, t('shareTitle')), h('div', { class: 'share-bar', role: 'img', 'aria-label': moving.map(r => `${label(r)} ${r.share} %`).join(', ') }, moving.map((r, i) => h('i', { css: { flex: `${r.share} 0 0`, background: colors[i % 7] } }, r.share >= 9 && `${r.share} %`))), h('ul', null, moving.slice(0, 7).map((r, i) => h('li', null, h('i', { css: { background: colors[i % 7] } }), label(r), ' ', h('small', null, `${r.share} %`)))), moving[0].share >= 40 && h('p', { class: 'insight' }, t('mostShare', { name: label(moving[0]) })))].filter(Boolean));
+    if (!result.game) return calm(t('trialNone'), t('trialNoneText'));
+    const label = u => u.rule ? say(RULES.get(u.rule)?.name) : nameOf(d.now.custom[u.custom] ?? {}), date = dateOf(result.game.startedAt), known = result.rules.length, all = known + result.unknown.length;
+    // Eine Aussage gibt es nur, wenn das Spiel zu genug Regeln etwas weiß und damit wirklich Punkte entstehen
+    if (!known) return calm(t('trialThin'), t('trialNothing', { date }));
+    if (known < Math.ceil(all / 3)) return calm(t('trialThin'), known > 3 ? t('trialFew', { date, n: known, all }) : t('trialLittle', { date, names: result.rules.map(r => label(r)).join(', ') }));
+    if (result.players.every(p => p.after === 0)) return calm(t('trialZero'), t('trialZeroText', { date }));
+    const first = result.players.filter(p => p.placeAfter === 1), was = result.players.filter(p => p.placeBefore === 1), tone = tones(result.players), same = first.length === 1 && was.length === 1 && was[0] === first[0];
+    const [before, after] = t(first.length > 1 ? 'trialTie' : same ? 'trialSame' : 'trialWin').split('{name}');
+    const verdict = first.length === result.players.length ? h('h2', { class: 'verdict' }, t('trialAll')) : first.length > 2 ? h('h2', { class: 'verdict' }, t('trialMany', { n: first.length }))
+      : h('h2', { class: 'verdict' }, before, first.map((p, i) => [i > 0 && ` ${t('and')} `, h('span', { css: { color: tone.get(p.slot) } }, person(p.name))]), after);
+    const moving = result.rules.filter(r => r.share > 0), colors = ['#F2C14E', '#8D6FD6', '#5C78C8', '#45C78B', '#E07A5F', '#4CC9D6', '#C5CF5A'], out = result.unknown.length;
+    side.replaceChildren(...[h('p', { class: 'over' }, t('trialLead', { date })), verdict, slopes(result.players, tone),
+      out > 0 && h('details', { class: 'missing' }, h('summary', null, t(out === 1 ? 'trialMissing1' : 'trialMissing', { n: out })), h('p', null, t('trialMissingText', { names: result.unknown.map(label).join(', ') }))),
+      moving.length > 1 && h('div', { class: 'shares' }, h('h3', null, t('shareTitle')), h('div', { class: 'share-bar', role: 'img', 'aria-label': moving.map(r => `${label(r)} ${r.share} %`).join(', ') }, moving.map((r, i) => h('i', { css: { flex: `${r.share} 0 0`, background: colors[i % 7] } }, r.share >= 12 && `${r.share} %`))), h('ul', null, moving.slice(0, 7).map((r, i) => h('li', null, h('i', { css: { background: colors[i % 7] } }), label(r), ' ', h('small', null, `${r.share} %`)))), moving[0].share >= 40 && h('p', { class: 'insight' }, t('mostShare', { name: label(moving[0]) }))),
+      choice()].filter(Boolean));
   }
 
   // ── Zettel, Freigabe, Speichern ──
-  const drawPaper = () => paper.replaceChildren(...sheet(d.now).childNodes);
+  const drawPaper = () => { const page = sheet(d.now), all = [...page.querySelectorAll('li')], most = 12; if (all.length > most + 1) { all.slice(most).forEach(li => li.remove()); page.querySelector('ul').append(h('li', { class: 'rest-of' }, t('andMore', { n: all.length - most }))); } paper.replaceChildren(...page.childNodes); };
   function drawShare() {
     if (!d.id) return share.replaceChildren(h('p', { class: 'on-wood' }, t('privateHint')));
     const open = changed(), box = h('input', { type: 'checkbox', role: 'switch', id: 'share-set', disabled: open, onchange: async () => {
@@ -204,20 +238,23 @@ export function setPage(ctx, data, key = 'new') {
   ctx.leave(async () => { const what = await menu(t('Sets_LeaveTitle'), [[t('saveSet'), 'keep'], [t('Sets_Discard'), 'drop', true]], t('Sets_KeepEditing')); if (what === 'drop') { draft = null; return true; } return what === 'keep' && await store(); }, changed, hash => hash === '#ruleset/' + d.key);
 
   queueMicrotask(paint);
-  return [h('div', { class: 'bench-page' }, h('section', { class: 'shop bench' }, h('a', { class: 'back', href: '#rulesets' }, image('ui_back.svg', 20), t('rulesetsNav')), h('div', { class: 'set-head' }, icon, h('h1', { tabindex: -1, class: 'hidden' }, d.now.name), name, undo), stale, h('p', { class: 'on-wood' }, t('dragHint')), plates, h('button', { class: 'add-plate', onclick: add }, image('ui_plus.svg', 24), t('Sets_AddRule')), h('div', { class: 'bench-foot' }, save, share, gone)),
-    h('div', { class: 'bench-side' }, side, h('section', { class: 'print-side' }, paper, h('button', { class: 'ghost', onclick: () => print(d.now) }, t('cheat')), h('small', { class: 'muted' }, t('cheatHint')))))];
+  document.fonts?.ready.then(() => fitName());
+  const jump = to => () => document.getElementById(to)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  return [h('div', { class: 'bench-page' }, h('section', { class: 'shop bench', id: 'bench' }, h('div', { class: 'bench-in' }, h('a', { class: 'back', href: '#rulesets' }, image('ui_back.svg', 20), t('rulesetsNav')), h('div', { class: 'set-head' }, icon, h('h1', { tabindex: -1, class: 'hidden' }, d.now.name), name), stale,
+      h('p', { class: 'on-wood' }, t('dragHint')), plates, h('button', { class: 'add-plate', onclick: add }, image('ui_plus.svg', 24), t('Sets_AddRule')), h('div', { class: 'bench-foot' }, share, gone)),
+      h('div', { class: 'bench-bar' }, state, h('div', { class: 'bench-buttons' }, undo, h('button', { class: 'to-trial', onclick: jump('trial') }, t('toTrial')), save))),
+    h('div', { class: 'bench-side' }, h('div', { class: 'side-in' }, side, h('section', { class: 'print-side' }, paper, h('div', { class: 'print-words' }, h('button', { class: 'ghost', onclick: () => print(d.now) }, t('cheat')), h('small', { class: 'muted' }, t('cheatHint')))), h('button', { class: 'to-rules', onclick: jump('bench') }, t('toRules')))))];
 }
 
 const needs = rule => { const all = (rule?.needs ?? []).filter(n => NEEDS[n]); return all.length > 0 && h('p', { class: 'gold-text small' }, all.map(n => words('Sets_NeedsShort', t('Sets_Need_' + NEEDS[n]))).join(', ')); };
-const toneOf = players => { const map = new Map(); let i = 1; for (const p of players) map.set(p.slot, p.me ? seat(0) : seat(i++)); return map; };
 
-/** Damals links, mit den neuen Regeln rechts; beide Seiten im selben Maßstab. */
+/** Damals links, mit den neuen Regeln rechts. Jede Zeile ist ein Platz, die Linie zeigt, wer auf- oder absteigt; bei Gleichstand kreuzt sich nichts. */
 function slopes(players, tone) {
-  const all = players.flatMap(p => [p.before, p.after]), low = Math.min(0, ...all), high = Math.max(1, ...all), H = 400, y = v => 66 + (1 - (v - low) / (high - low || 1)) * (H - 96);
-  const spread = side => { const list = players.map(p => ({ p, y: y(p[side]) })).sort((a, b) => a.y - b.y || a.p.slot - b.p.slot); for (let i = 1; i < list.length; i++) list[i].y = Math.max(list[i].y, list[i - 1].y + 46); const over = Math.max(0, list.at(-1).y - H + 14); return new Map(list.map(x => [x.p.slot, x.y - over])); };
-  const L = spread('before'), R = spread('after'), text = (p, side, top) => { const right = side === 'after', lead = right && p.placeAfter === 1, n = s('tspan', { class: 'n' }, number(p[side]).replace('-', '−')); n.style.fill = tone.get(p.slot); const name = s('tspan', { dx: right ? 12 : 0 }, person(p.name).slice(0, 14)); if (!right) n.setAttribute('dx', 12); return s('text', { x: right ? 412 : 208, y: top + 11, 'text-anchor': right ? 'start' : 'end', class: lead ? 'lead' : '' }, right ? [n, name] : [name, n]); };
-  return s('svg', { viewBox: `0 0 640 ${H}`, class: 'slopes', role: 'img', 'aria-label': players.map(p => `${person(p.name)}: ${p.before} → ${p.after}`).join(', ') }, s('text', { x: 208, y: 16, 'text-anchor': 'end', class: 'side-word' }, t('beforeWord')), s('text', { x: 412, y: 16, class: 'side-word' }, t('afterWord')),
-    [...players].sort((a, b) => b.placeAfter - a.placeAfter).map(p => { const a = L.get(p.slot), b = R.get(p.slot), path = s('path', { d: `M222 ${a}C310 ${a} 310 ${b} 398 ${b}`, class: p.placeAfter === 1 ? 'lead' : '' }); path.style.stroke = tone.get(p.slot); return path; }), players.map(p => [text(p, 'before', L.get(p.slot)), text(p, 'after', R.get(p.slot))]));
+  const ROW = 62, TOP = 44, H = TOP + players.length * ROW, y = i => TOP + (i + .5) * ROW, L = [...players].sort((a, b) => b.before - a.before || b.after - a.after || a.slot - b.slot), R = [...players].sort((a, b) => b.after - a.after || L.indexOf(a) - L.indexOf(b));
+  const points = v => number(v).replace('-', '−'), short = name => { const c = Array.from(person(name)); return c.length > 13 ? c.slice(0, 12).join('').trimEnd() + '…' : c.join(''); };
+  const side = (p, i, right) => { const lead = right && p.placeAfter === 1, value = s('text', { x: right ? 424 : 216, y: y(i) + 12, 'text-anchor': right ? 'start' : 'end', class: lead ? 'n lead' : 'n' }, points(p[right ? 'after' : 'before'])); value.style.fill = tone.get(p.slot); return [value, s('text', { x: right ? 640 : 0, y: y(i) + 9, 'text-anchor': right ? 'end' : 'start', class: lead ? 'lead' : '' }, short(p.name))]; };
+  return s('svg', { viewBox: `0 0 640 ${H}`, class: 'slopes', role: 'img', 'aria-label': players.map(p => `${person(p.name)}: ${p.before} → ${p.after}`).join(', ') }, s('text', { x: 0, y: 20, class: 'side-word' }, t('beforeWord')), s('text', { x: 640, y: 20, 'text-anchor': 'end', class: 'side-word' }, t('afterWord')),
+    [...players].sort((a, b) => b.placeAfter - a.placeAfter).map(p => { const a = y(L.indexOf(p)), b = y(R.indexOf(p)), path = s('path', { d: `M236 ${a}C320 ${a} 320 ${b} 404 ${b}`, class: p.placeAfter === 1 ? 'lead' : '' }); path.style.stroke = tone.get(p.slot); return path; }), L.map((p, i) => side(p, i, false)), R.map((p, i) => side(p, i, true)));
 }
 
 const chooseIcon = now => ask(close => [h('h2', null, t('Sets_IconTitle')), h('div', { class: 'icon-grid' }, CATALOG.icons.map(i => h('button', { 'aria-label': say(i.name), title: say(i.name), 'aria-pressed': String(i.id === now), onclick: () => close(i.id) }, image(i.file + '.svg', 32)))), h('button', { onclick: () => close() }, t('Profile_Cancel'))]);
