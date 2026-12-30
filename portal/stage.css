@@ -156,7 +156,7 @@ g.a .edge { stroke: var(--blue); } g.a .fill { fill: var(--blue); } g.b .edge { 
 a.node:hover .head { transform: scale(1.05); }
 .node b { font: 2rem/1.05 Title, serif; width: max-content; max-width: 13rem; text-align: center; overflow-wrap: break-word; text-shadow: 0 0 10px #0b1024, 0 0 4px #0b1024; } .node[aria-current] b { color: var(--gold); }
 .duel { background: #0b1024; } .duel-top { position: relative; height: clamp(26rem, 44vw, 39rem); overflow: hidden; } .duel-top .digits { font-size: clamp(6rem, 12vw, 11rem); }
-.duel-names { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.3rem 1.9rem; } .duel-names b { font: 2rem/1.1 Title, serif; flex: 0 1 38%; min-width: 0; overflow-wrap: anywhere; } .duel-names b:last-child { text-align: right; } .duel-names span { color: var(--muted); text-align: center; }
+.duel-names { display: grid; grid-template-columns: 1fr 1fr; gap: .4rem 1.5rem; padding: 1.3rem 1.9rem; } .duel-names b { font: 2rem/1.1 Title, serif; min-width: 0; overflow-wrap: anywhere; } .duel-names b:last-child { text-align: right; } .duel-names span { grid-area: 2 / 1 / 3 / 3; color: var(--muted); text-align: center; }
 .duel-rows { padding: 0 1.9rem 2rem; display: grid; gap: 1.6rem; }
 .duel-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .7rem 1rem; font-size: 1.15rem; } .duel-row b { font: 2.8rem/.8 Digits, serif; color: #c3cadc; } .duel-row b:nth-of-type(2) { text-align: right; } .duel-row .lead-side { color: var(--ivory); }
 .duel-row i { grid-column: 1 / -1; height: 1rem; background: linear-gradient(105deg, var(--mine) calc(var(--a) * 100% - 4px), #0b1024 calc(var(--a) * 100% - 4px) calc(var(--a) * 100% + 4px), var(--theirs) calc(var(--a) * 100% + 4px)); }
