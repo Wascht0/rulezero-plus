@@ -110,7 +110,11 @@ async function open(focus = true) {
   if (view !== 'start') fresh = false;
   if (guard && !guard.at(location.hash)) guard = null;
   if (view !== 'colors' && view !== 'look') dropColors();
-  if (view === 'rulesets' || view === 'ruleset') { workshop ??= await import('./workshop.js'); if (!current()) return; }
+  if (view === 'rulesets' || view === 'ruleset') {
+    // Die Werkstatt kommt erst bei Bedarf; ohne Netz sagt die Seite das, statt stehen zu bleiben
+    try { workshop ??= await import('./workshop.js'); } catch { if (current()) put(trouble({ code: 'offline' }, () => location.reload())); return; }
+    if (!current()) return;
+  }
   here = location.hash;
   title(t({ games: 'all', rulesets: 'rulesetsNav', ruleset: 'workshopWord', nights: 'nightsNav', night: 'nightsNav', more: 'moreNav', game: 'record', commanders: 'lab', year: 'yearNav', profile: 'account', look: 'Profile_LookTitle', colors: 'Profile_Colors', cards: args[0] === 'partner' ? 'Cards_PartnerTitle' : 'Cards_Title' }[view] ?? view));
   main.classList.toggle('wide', !!PAGES[view].wide || view === 'start' && can('home'));

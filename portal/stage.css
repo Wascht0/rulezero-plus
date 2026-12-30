@@ -211,7 +211,7 @@ a.node:hover .head { transform: scale(1.05); }
 .record .back { min-height: 44px; margin-bottom: 0; }
 .record { min-height: 34rem; padding-top: 7rem; } .record.with-curves { margin-bottom: -7rem; } .record h1 { font-size: clamp(2.7rem, 7.4vw, 6.6rem); max-width: 9em; } .record .art { opacity: .8; }
 .replay, .record-pair, .table-row, .no-curve { position: relative; max-width: 1360px; margin: 0 auto; padding: 0 var(--side); }
-.no-curve { color: var(--muted); font-size: 1.1rem; } .no-curve.little { margin-top: 1.2rem; margin-bottom: 2rem; } .record:not(.with-curves) { min-height: 26rem; }
+.no-curve { color: var(--muted); font-size: 1.1rem; } .no-curve.little { margin-top: 1.2rem; margin-bottom: 2rem; } .record:not(.with-curves) { min-height: 26rem; padding-bottom: 1.6rem; }
 .who-is { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin-bottom: 1.4rem; font-size: 1.15rem; } .who-is > span { display: flex; align-items: center; gap: .6rem; } .who-is i { width: 1.6rem; height: .45rem; border-radius: 3px; background: var(--c); } .who-is b { font-size: 2.2rem; line-height: .7; color: var(--c); min-width: 2.2ch; } .who-is .gone { opacity: .45; }
 .curve-box { margin-right: 1.1rem; position: relative; height: clamp(17rem, 34vw, 29rem); margin-left: 2.2rem; touch-action: pan-y; cursor: ew-resize; } .curve-box svg { position: absolute; width: 100%; height: 100%; overflow: visible; }
 .grid-line { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid rgb(255 255 255 / .13); color: var(--muted); } .grid-line { text-indent: -2.2rem; line-height: 0; }
