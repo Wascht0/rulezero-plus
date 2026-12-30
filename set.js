@@ -7,9 +7,9 @@ const de = (navigator.languages?.[0] ?? navigator.language ?? "de").toLowerCase(
 const lang = de ? "de" : "en";
 const T = {
   de: {
-    title: "Regelset – Rule Zero Plus", badge: "Geteiltes Regelset", unnamed: "Geteiltes Regelset", count: n => n === 1 ? "1 Regel" : `${n} Regeln`,
-    open: "In Rule Zero öffnen", openHint: "Die App zeigt dir das Regelset noch einmal. Erst wenn du dort auf „Hinzufügen“ tippst, wird es gespeichert.",
-    version: "Geht ab Version 1.1 auf iPhone und iPad.", nothing: "Es öffnet sich nichts?", nothingText: "Dann fehlt die App, oder sie ist älter als Version 1.1 und kennt geteilte Regelsets noch nicht. Lade die App oder das Update im App Store und tippe danach hier noch einmal auf den Knopf.",
+    title: "Regelset – Voodra", badge: "Geteiltes Regelset", unnamed: "Geteiltes Regelset", count: n => n === 1 ? "1 Regel" : `${n} Regeln`,
+    open: "In Voodra öffnen", openHint: "Die App zeigt dir das Regelset noch einmal. Erst wenn du dort auf „Hinzufügen“ tippst, wird es gespeichert.",
+    version: "Geht ab Version 1.1 auf iPhone und iPad.", nothing: "Es öffnet sich nichts?", nothingText: "Dann fehlt die App, oder sie ist älter als Version 1.1 und kennt geteilte Regelsets noch nicht. Voodra hieß bisher Rule Zero Plus und steht im App Store vielleicht noch unter diesem Namen. Lade die App oder das Update im App Store und tippe danach hier noch einmal auf den Knopf.",
     store: "Im App Store ansehen", safe: "Das Regelset steht im Link selbst. Dein Browser liest es hier auf dem Gerät, es wird nichts davon übertragen.",
     none: ["In diesem Link steckt kein Regelset", "Vielleicht ging beim Kopieren etwas verloren. Bitte dir den Link noch einmal ganz schicken lassen."],
     damaged: ["Dieser Link ist unvollständig oder beschädigt", "Bitte dir das Regelset noch einmal schicken lassen, am besten mit dem QR-Code aus der App."],
@@ -20,9 +20,9 @@ const T = {
     foot: [["impressum.html", "Impressum"], ["datenschutz.html", "Datenschutz"], ["support.html", "Support"]]
   },
   en: {
-    title: "Rule set – Rule Zero Plus", badge: "Shared rule set", unnamed: "Shared rule set", count: n => n === 1 ? "1 rule" : `${n} rules`,
-    open: "Open in Rule Zero", openHint: "The app shows you the rule set once more. It is only saved when you tap “Add” there.",
-    version: "Works from version 1.1 on iPhone and iPad.", nothing: "Nothing opens?", nothingText: "Then the app is missing, or it is older than version 1.1 and does not know shared rule sets yet. Get the app or the update from the App Store, then tap the button here again.",
+    title: "Rule set – Voodra", badge: "Shared rule set", unnamed: "Shared rule set", count: n => n === 1 ? "1 rule" : `${n} rules`,
+    open: "Open in Voodra", openHint: "The app shows you the rule set once more. It is only saved when you tap “Add” there.",
+    version: "Works from version 1.1 on iPhone and iPad.", nothing: "Nothing opens?", nothingText: "Then the app is missing, or it is older than version 1.1 and does not know shared rule sets yet. Voodra was previously called Rule Zero Plus and may still be listed in the App Store under that name. Get the app or the update from the App Store, then tap the button here again.",
     store: "View in the App Store", safe: "The rule set is in the link itself. Your browser reads it here on your device, none of it is transmitted.",
     none: ["There is no rule set in this link", "Part of it may have been lost while copying. Please ask for the complete link again."],
     damaged: ["This link is incomplete or damaged", "Please ask for the rule set again, ideally with the QR code from the app."],
