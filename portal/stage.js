@@ -91,17 +91,17 @@ export function yearPage(ctx, y) {
   const panel = (cls, ...content) => { const p = h('section', { class: 'panel ' + cls }, content); panels.push(p); return p; };
   const big = h('b', { class: 'digits big-number' });
   const hero = panel('p-games', h('i', { class: 'beam one' }), h('i', { class: 'beam two' }), picture({ card: y.commander?.image, name: y.commander?.name ?? y.name, x: .56, y: .25, kind: 'fade-left' }),
-    h('div', { class: 'on-stage' }, h('h1', { tabindex: -1 }, t('yearTitle', { name: y.name, year: y.year })), countUp(big, y.games), h('p', { class: 'after' }, t(y.games === 1 ? 'yearGames1' : 'yearGames', { wins: number(y.wins) }))),
+    h('div', { class: 'on-stage' }, h('h1', { tabindex: -1 }, t('yearTitle', { name: y.name, year: y.year })), countUp(big, y.games), h('p', { class: 'after' }, y.wins ? t(y.games === 1 ? 'yearGames1' : 'yearGames', { wins: number(y.wins) }) : t(y.games === 1 ? 'game1' : 'games'))),
     y.commander && h('div', { class: 'favourite' }, h('span', null, t('favourite')), h('b', null, y.commander.name), h('span', null, `${games(y.commander.games)}, ${wins(y.commander.wins)}`)));
   const n = y.nemesis, ahead = n && n.theirWins >= n.wins;
   if (n) panel('p-nemesis', picture({ card: n.person.image, own: (y.commander?.image ? 0 : ownFor(y.commander?.name ?? y.name)) === 1 ? 3 : 1, name: n.person.name, x: .68, y: .32, kind: 'fade-left' }), h('div', { class: 'low-text-block' }, h('span', null, t(ahead ? 'nemesis' : 'toughest')), h('h2', null, n.person.name), h('p', { class: 'score' }, h('b', { class: 'digits theirs' }, n.theirWins), h('span', null, t('to')), h('b', { class: 'digits mine' }, n.wins)), h('p', null, t(n.games === 1 ? 'sharedGames1' : 'sharedGames', { n: number(n.games) }))));
   if (y.longest) {
     const compare = y.games > 1 && y.averageSeconds > 0 && y.longest.seconds > y.averageSeconds;
-    panel('p-longest', h('span', null, t('longest')), h('b', { class: 'digits' }, clock(y.longest.seconds)), h('p', null, t('hoursOn', { date: date(y.longest.startedAt) })), compare && h('div', { class: 'compare' }, h('i'), h('i', { css: { width: NS(100 * y.averageSeconds / y.longest.seconds) } }), h('small', null, t('usually', { time: clock(y.averageSeconds) }))));
+    panel('p-longest', h('span', null, t('longest')), h('b', { class: 'digits' }, y.longest.seconds < 3600 ? number(Math.min(59, Math.max(1, Math.round(y.longest.seconds / 60)))) : clock(y.longest.seconds)), h('p', null, t(y.longest.seconds < 90 ? 'minuteOn' : y.longest.seconds < 3600 ? 'minutesOn' : 'hoursOn', { date: date(y.longest.startedAt) })), compare && h('div', { class: 'compare' }, h('i'), h('i', { css: { width: NS(100 * y.averageSeconds / y.longest.seconds) } }), h('small', null, t('usually', { time: lasting(y.averageSeconds) }))));
   }
   const second = y.comeback ? ['comeback', y.comeback.life, t('comebackText', { date: date(y.comeback.startedAt) })] : y.bestStreak > 1 ? ['streak', y.bestStreak, t('streakText')] : y.biggestHit ? ['hit', y.biggestHit.amount, t('hitText', { date: date(y.biggestHit.startedAt) })] : null;
   if (second) panel('p-moment', h('span', null, t('m_' + second[0])), h('b', { class: 'digits' }, number(second[1])), h('p', null, second[2]));
-  if (y.bestMonth) {
+  if (y.bestMonth && y.months.filter(m => m.games).length > 1) {   // ein einziger Monat ist kein Vergleich
     const best = y.months.find(m => m.month === y.bestMonth), top = Math.max(...y.months.map(m => m.games));
     panel('p-month', h('div', null, h('span', null, t('bestMonth')), h('h2', null, longMonth(best.month)), h('p', null, `${games(best.games)}, ${wins(best.wins)}`)),
       h('ol', { class: 'moons' }, y.months.map(m => h('li', { class: m === best ? 'best' : '', 'aria-label': `${longMonth(m.month)}: ${games(m.games)}, ${wins(m.wins)}` }, h('i', { css: { '--size': (m.games ? .42 + .58 * m.games / top : .16), '--won': NS(m.games ? 100 * m.wins / m.games : 0) } }), h('span', { 'aria-hidden': 'true' }, shortMonth(m.month))))));
@@ -133,8 +133,8 @@ async function drawShare(canvas, y) {
   const text = (words, font, size, top, color = ivory) => { c.fillStyle = color; c.font = `${size}px ${font}`; while (c.measureText(words).width > W - 120 && size > 24) c.font = `${size -= 2}px ${font}`; c.fillText(words, W / 2, top); };
   text(t('yearOf', { name: y.name, year: y.year }), 'Title', 78, 640, gold);
   text(number(y.games), 'Digits, Title', 380, 920);
-  text(`${t(y.games === 1 ? 'game1' : 'games')}, ${wins(y.wins)}`, 'Title', 76, 1030);
-  text([y.commander?.name, y.bestMonth && t('monthShort', { month: longMonth(y.bestMonth) }), y.longest && t('longestShort', { time: clock(y.longest.seconds) })].filter(Boolean).join('  ·  '), 'Text', 36, 1125, '#DDE2EE');
+  text(`${t(y.games === 1 ? 'game1' : 'games')}${y.wins ? ', ' + wins(y.wins) : ''}`, 'Title', 76, 1030);
+  text([y.commander?.name, y.bestMonth && t('monthShort', { month: longMonth(y.bestMonth) }), y.longest && t('longestShort', { time: lasting(y.longest.seconds) })].filter(Boolean).join('  ·  '), 'Text', 36, 1125, '#DDE2EE');
   try { c.save(); c.beginPath(); c.roundRect(W / 2 - 44, 1195, 88, 88, 20); c.clip(); c.drawImage(await load('logo.png'), W / 2 - 44, 1195, 88, 88); c.restore(); } catch { c.restore(); }
   c.strokeStyle = ivory; c.lineWidth = 18; c.strokeRect(9, 9, W - 18, H - 18);
 }
@@ -154,7 +154,7 @@ async function sharePicture(canvas, y, ctx, button) {
 const SHADES = ['a', 'b'];
 export function labPage(ctx, all, pair) {
   const list = all.commanders;
-  if (!list.length) return [emptyStage(2, t('labEmpty'), t('labEmptyText')), line];
+  if (!list.length) { const mine = ctx.me()?.profile?.commander?.name; return [emptyStage(2, t('labEmpty'), mine ? t('labEmptyMine', { name: mine }) : t('labEmptyText'), !mine && ctx.can('profile') && h('a', { class: 'cta', href: '#cards' }, t('Profile_ChooseCard'))), line]; }
   const link = names => '#commanders/' + names.filter(Boolean).map(encodeURIComponent).join('/'), names = pair.map(c => c?.name);
   const choose = i => h('select', { 'aria-label': t(i ? 'compareWith' : 'Profile_Commander'), onchange: e => { const next = [...names]; next[i] = e.target.value; if (next[0] === next[1]) next[1 - i] = names[i]; location.hash = link(next); } },
     i === 1 && h('option', { value: '' }, t('noCompare')), list.map(c => { const o = h('option', { value: c.name }, c.name); o.selected = c.name === names[i]; return o; }));
@@ -193,7 +193,7 @@ export function rivalsPage(ctx, data, chosen) {
   const most = Math.max(1, ...lines.map(l => l.sum));
   const net = h('div', { class: 'net' }, s('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, lines.sort((a, b) => (a.on ? 1 : 0) - (b.on ? 1 : 0)).map(l => { const mx = (l.a[0] + l.b[0]) / 2 + (l.b[1] - l.a[1]) * .1, my = (l.a[1] + l.b[1]) / 2 - (l.b[0] - l.a[0]) * .1; const p = s('path', { d: `M${l.a[0]} ${l.a[1]}Q${mx} ${my} ${l.b[0]} ${l.b[1]}`, class: l.on ? 'on' : '' }); p.style.setProperty('stroke', l.color); p.style.setProperty('stroke-width', `${3 + 25 * l.sum / most}px`); return p; })),
     h('span', { class: 'node me', css: { left: NS(middle[0]), top: NS(middle[1]), '--k': n > 3 ? .85 : 1 } }, face(me), h('b', null, me.name)),
-    people.map(p => h('a', { class: 'node', href: '#rivals/' + p.person.id, 'aria-current': p.person.id === duel.person.id ? 'true' : null, css: { left: NS(p.at[0]), top: NS(p.at[1]), '--k': p.size } }, face({ ...p.person, color: p.color, own: 1 + people.indexOf(p) % 3 }), h('b', null, p.person.name), h('span', { class: 'hidden' }, `${t(p.games === 1 ? 'sharedGames1' : 'sharedGames', { n: p.games })}, ${p.wins} ${t('to')} ${p.theirWins}`))));
+    people.map(p => h('a', { class: 'node', title: p.person.name, href: '#rivals/' + p.person.id, 'aria-current': p.person.id === duel.person.id ? 'true' : null, css: { left: NS(p.at[0]), top: NS(p.at[1]), '--k': p.size } }, face({ ...p.person, color: p.color, own: 1 + people.indexOf(p) % 3 }), h('b', null, p.person.name), h('span', { class: 'hidden' }, `${t(p.games === 1 ? 'sharedGames1' : 'sharedGames', { n: p.games })}, ${p.wins} ${t('to')} ${p.theirWins}`))));
   const row = (title, a, b) => Number.isFinite(a) && Number.isFinite(b) && a + b > 0 && h('div', { class: 'duel-row' }, h('b', { class: a >= b ? 'digits lead-side' : 'digits' }, number(a)), h('span', null, title), h('b', { class: b >= a ? 'digits lead-side' : 'digits' }, number(b)), h('i', { css: { '--a': a / (a + b), '--mine': me.color, '--theirs': by.get(duel.person.id).color } }));
   return [h('div', { class: 'rivals' }, h('section', { class: 'net-side' }, h('h1', { tabindex: -1 }, t('rivals')), h('p', { class: 'muted' }, t(lines.length ? 'rivalsHint' : 'rivalsNoDamage')), net),
     h('section', { class: 'duel', 'aria-label': t('youAgainst', { name: duel.person.name }), 'aria-live': 'polite' }, h('div', { class: 'duel-top' }, duelArt(me, { ...duel.person, own: 1 + list.indexOf(duel) % 3 }), h('b', { class: 'digits left' }, duel.wins), h('b', { class: 'digits right' }, duel.theirWins)),

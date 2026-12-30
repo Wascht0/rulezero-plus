@@ -203,8 +203,9 @@ input[type=color]::-moz-color-swatch { border: 0; }
 }
 @media (min-width: 700px) and (max-width: 899px) { .three { grid-template-columns: 1fr 1fr; } .three > :first-child:nth-last-child(3) { grid-column: 1 / -1; } }
 @media (max-width: 899px) {
-  .login { grid-template-columns: 1fr; max-width: 30rem; }
-  .side { order: -1; }
+  /* Erst sagen, worum es geht, dann der Code, dann die Schritte */
+  .login { grid-template-columns: 1fr; max-width: 30rem; gap: 1.2rem; }
+  .login > div:first-child { display: contents; } .login .lead { margin: 0; } .login .side { order: 2; } .login .steps { order: 3; } .login .stay { order: 4; margin-top: .6rem; } .login .note { margin: 0; }
   .outside main { align-items: start; }
   .profile > .stack { display: contents; }
   .profile > .stack:last-child > .card:first-child { order: -1; }
