@@ -1,22 +1,25 @@
 // Spielakte: ein Spiel zum Nacherleben. Mit Rundendaten die Lebenskurven aller, sonst ehrlich nur das, was bekannt ist.
-import { picture, seat } from './art.js';
+import { picture } from './art.js';
+import { tones } from './names.js';
 import { h, icon, s } from './dom.js';
 import { image } from './field.js';
 import { credits, headline, NS, smooth, still } from './stage.js';
-import { clock, day, number, person, t } from './text.js';
+import { day, lasting, number, person, t } from './text.js';
 
 export function gamePage(ctx, g) {
-  // Du bekommst immer dieselbe Farbe, die anderen die nächsten; ohne Kartenbild hat jeder ein eigenes Bild
-  const mine = g.players.findIndex(p => p.me), order = [g.players[mine], ...g.players.filter(p => !p.me)].filter(Boolean);
-  const people = new Map(order.map((p, i) => [p.slot, { ...p, name: person(p.name), tone: seat(i), own: i % 4 }]));
+  // Farben wie am Tisch; ohne Kartenbild hat jeder ein eigenes Bild
+  const color = tones(g.players), mine = g.players.findIndex(p => p.me), order = [g.players[mine], ...g.players.filter(p => !p.me)].filter(Boolean);
+  const people = new Map(order.map((p, i) => [p.slot, { ...p, name: person(p.name), tone: color.get(p.slot), own: i % 4 }]));
   const me = people.get(g.players[mine]?.slot), winner = [...people.values()].find(p => p.won), at = slot => people.get(slot);
   const played = Math.max(g.rounds, g.curve?.rounds.at(-1)?.round ?? 0);   // die angefangene Schlussrunde zählt hier mit
-  const facts = [day(g.startedAt), t(played === 1 ? 'round1' : 'rounds', { n: played }), g.seconds > 0 && `${clock(g.seconds)} ${t('hours')}`].filter(Boolean).join(' · ');
-  const stage = h('section', { class: `stage record ${g.curve ? 'with-curves' : ''}` }, picture({ card: me?.image, own: 0, x: .72, y: .3, kind: 'fade-left' }),
+  const facts = [day(g.startedAt), played > 0 && t(played === 1 ? 'round1' : 'rounds', { n: played }), g.seconds > 0 && lasting(g.seconds)].filter(Boolean).join(' · ');
+  const curve = g.curve && g.curve.rounds.length > 1, short = played <= 1 && (!!g.curve || g.seconds < 600);   // eine einzige Runde ergibt keine Kurve
+  const stage = h('section', { class: `stage record ${curve ? 'with-curves' : ''}` }, picture({ card: me?.image, own: 0, x: .72, y: .3, kind: 'fade-left' }),
     h('div', { class: 'on-stage' }, h('a', { class: 'back', href: '#games' }, icon('back', 20), t('all')), h('p', { class: 'over' }, facts), h('h1', { tabindex: -1 }, headline({ won: me?.won, headline: g.headline }))));
-  const flows = g.damage.length > 0 ? h('section', { class: 'flows' }, h('h2', null, t('whoHit')), streams(g, people)) : h('section', { class: 'flows' }, h('h2', null, t('whoHit')), h('p', { class: 'muted' }, t('noAttackers')));
+  const flows = g.damage.length > 0 ? h('section', { class: 'flows' }, h('h2', null, t('whoHit')), streams(g, people)) : null;
   const turn = g.turningPoint && at(g.turningPoint.from) && at(g.turningPoint.to) && turningPoint(g.turningPoint, at);
-  return [stage, g.curve ? replay(g, people, winner) : h('p', { class: 'no-curve' }, t('noCurve')), g.curve ? h('div', { class: turn ? 'record-pair' : 'record-pair one' }, turn, flows) : null, banners(g, people), g.curve ? null : h('div', { class: g.damage.length ? 'record-pair' : 'record-pair one' }, perRound(g, people), flows), credits()];
+  const bars = curve ? null : perRound(g, people), pair = (...parts) => { const all = parts.filter(Boolean); return all.length > 0 && h('div', { class: all.length > 1 ? 'record-pair' : 'record-pair one' }, all); };
+  return [stage, curve ? replay(g, people, winner) : h('p', { class: 'no-curve' }, t(short ? 'tooShort' : 'noCurve')), curve && pair(turn, flows), banners(g, people), !curve && pair(bars, flows), !flows && !short && h('p', { class: 'no-curve little' }, t('noAttackers')), credits()];
 }
 
 // ── Lebenskurven zum Durchfahren ────────────────────────────────────────
@@ -71,7 +74,7 @@ function streams(g, people) {
   const left = [...all].sort((a, b) => sum(b.slot, 'from') - sum(a.slot, 'from')), L = place(left, 'from'), R = place(all, 'to');
   const bands = left.flatMap(a => all.map(b => { const d = g.damage.find(x => x.from === a.slot && x.to === b.slot); if (!d) return null; const w = d.amount * k, p = L.get(a.slot), q = R.get(b.slot), y1 = p.y + p.used + w / 2, y2 = q.y + q.used + w / 2; p.used += w; q.used += w; const path = s('path', { d: `M150 ${y1}C300 ${y1} 340 ${y2} 490 ${y2}`, 'stroke-width': Math.max(1.5, w), class: a.me ? 'mine-flow' : '' }); path.style.stroke = a.tone; return path; }));
   const text = (p, spot, side) => { const n = s('tspan', { class: 'n' }, sum(p.slot, side)), name = s('tspan', { dx: side === 'to' ? 10 : 0 }, p.name.length > 11 ? p.name.slice(0, 10) + '…' : p.name); if (side === 'from') { n.setAttribute('dx', 10); n.style.fill = p.tone; } return s('text', { x: side === 'from' ? 138 : 502, y: Math.min(H - 2, Math.max(16, spot.y + spot.h / 2 + 8)), 'text-anchor': side === 'from' ? 'end' : 'start' }, side === 'from' ? [name, n] : [n, name]); };
-  return s('svg', { viewBox: `0 -4 640 ${H + 8}`, class: 'streams', role: 'img', 'aria-label': g.damage.map(d => t('e_hit', { from: people.get(d.from)?.name, to: people.get(d.to)?.name, n: d.amount })).join('. ') }, bands, left.map(p => text(p, L.get(p.slot), 'from')), all.map(p => text(p, R.get(p.slot), 'to')));
+  return s('svg', { viewBox: `-60 -4 760 ${H + 8}`, class: 'streams', role: 'img', 'aria-label': g.damage.map(d => t('e_hit', { from: people.get(d.from)?.name, to: people.get(d.to)?.name, n: d.amount })).join('. ') }, bands, left.map(p => text(p, L.get(p.slot), 'from')), all.map(p => text(p, R.get(p.slot), 'to')));
 }
 
 function perRound(g, people) {
@@ -82,7 +85,8 @@ function perRound(g, people) {
 }
 
 function banners(g, people) {
+  const known = [...people.values()].some(p => p.finalLife > 0);   // steht überall 0, wurde das Leben nicht aufgezeichnet
   return h('section', { class: 'table-row' }, h('h2', null, t('atTable')), h('div', { class: 'banners' }, [...people.values()].sort((a, b) => b.won - a.won || (b.outRound ?? 99) - (a.outRound ?? 99)).map(p => h('article', { class: p.won ? 'banner winner' : 'banner', css: { '--c': p.tone } }, h('div', { class: 'banner-art' }, picture({ card: p.image, own: p.own, x: .5, y: .34, zoom: 1.1 })),
-    h('div', { class: 'banner-text' }, p.won && h('span', { class: 'crowned' }, t('winnerWord')), h('h3', null, p.name), h('small', null, p.commander || '\u00a0'), h('b', { class: 'digits' }, Math.max(0, p.finalLife ?? 0)), h('small', null, t('lifeEnd')),
-      h('ul', null, [p.outReason === 'Conceded' ? t('f_conceded') : p.outRound && t('f_out', { n: p.outRound }), g.damage.length > 0 && t('f_dealt', { n: number(p.damageDealt) }), p.kills > 0 && t('f_kills', { n: p.kills }), p.won && p.lowestLife !== null && p.lowestLife !== undefined && t('f_low', { n: p.lowestLife }), p.points !== null && p.points !== undefined && t('f_points', { n: number(p.points) })].filter(Boolean).map(x => h('li', null, x))))))));
+    h('div', { class: 'banner-text' }, p.won && h('span', { class: 'crowned' }, t('winnerWord')), h('h3', null, p.name), p.commander && h('small', null, p.commander), known && [h('b', { class: 'digits' }, Math.max(0, p.finalLife ?? 0)), h('small', null, t('lifeEnd'))],
+      h('ul', null, [p.outReason === 'Conceded' ? t('f_conceded') : p.outRound && t('f_out', { n: p.outRound }), g.damage.length > 0 && t('f_dealt', { n: number(p.damageDealt) }), p.kills > 0 && t('f_kills', { n: p.kills }), p.won && p.lowestLife !== null && p.lowestLife !== undefined && t('f_low', { n: p.lowestLife }), p.points !== null && p.points !== undefined && (p.points !== 0 || [...people.values()].some(x => x.points)) && t('f_points', { n: number(p.points) })].filter(Boolean).map(x => h('li', null, x))))))));
 }

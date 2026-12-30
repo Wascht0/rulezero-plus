@@ -2,7 +2,7 @@
 import { creditLine, face, ownFor, picture, seat } from './art.js';
 import { h, icon, s } from './dom.js';
 import { nightStrip } from './night.js';
-import { clock, day, language, month, number, people, percent, person, t } from './text.js';
+import { clock, day, language, lasting, month, number, people, percent, person, t } from './text.js';
 
 const NS = v => `${v}%`;
 const games = n => `${number(n)} ${t(n === 1 ? 'game1' : 'games')}`, wins = n => `${number(n)} ${t(n === 1 ? 'win1' : 'wins')}`;
@@ -30,25 +30,27 @@ function countUp(el, value) {
 function headline(last) {
   const kind = last.headline?.kind;
   if (kind === 'comeback') return t(last.headline.life === 1 ? 'h_comeback1' : 'h_comeback', { n: last.headline.life });
-  return t('h_' + (['untouched', 'win', 'close', 'loss'].includes(kind) ? kind : last.won ? 'win' : 'loss'));
+  return t('h_' + (['untouched', 'win', 'close', 'loss', 'none'].includes(kind) ? kind : last.won ? 'win' : 'loss'));
 }
 function lifeLine(curve, low) {
   const top = Math.max(40, ...curve), W = 1000, H = 300, x = i => i * W / (curve.length - 1), y = v => 24 + (1 - Math.max(0, v) / top) * (H - 60), points = curve.map((v, i) => [x(i), y(v)]), d = smooth(points);
   const at = low ? points[low.round] : null;
   return h('div', { class: 'life-line', role: 'img', 'aria-label': low ? t('lowPoint', { round: low.round, life: low.life }) : t('yourLife') },
     s('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' }, s('path', { class: 'area', d: `${d}V${H}H0Z` }), s('path', { class: 'line', d, pathLength: 1 })),
-    at && [h('i', { class: 'low', css: { left: NS(at[0] / W * 100), top: NS(at[1] / H * 100) } }), h('span', { class: 'low-text', css: { left: NS(Math.min(80, Math.max(16, at[0] / W * 100))), top: NS(at[1] / H * 100) }, 'aria-hidden': 'true' }, t(low.life === 1 ? 'lowPoint1' : 'lowPoint', { round: low.round, life: low.life }))]);
+    at && [h('i', { class: 'low', css: { left: NS(at[0] / W * 100), top: NS(at[1] / H * 100) } }), h('span', { class: at[1] / H > .62 ? 'low-text above' : 'low-text', css: { left: NS(Math.min(80, Math.max(16, at[0] / W * 100))), top: NS(at[1] / H * 100) }, 'aria-hidden': 'true' }, t(low.life === 1 ? 'lowPoint1' : 'lowPoint', { round: low.round, life: low.life }))]);
 }
 /** @param ctx { fresh, waiting(game) } */
 export function homePage(ctx, home) {
   const { me, last, pending, year, rival, commander } = home, can = f => ctx.can(f);
   const waiting = pending.games.length > 0 && h('section', { class: 'waiting', 'aria-label': t(pending.games.length === 1 ? 'waiting1' : 'waitingN', { n: pending.games.length }) }, h('ul', null, pending.games.map(ctx.waiting)));
+  // Abgebrochen, ohne Sieger: keine große Überschrift über eine Niederlage, die es nicht gab
+  const open = last && last.decided === false;
   const hero = last ? h('section', { class: `stage hero ${last.curve ? 'with-curve' : ''}` },
     picture({ card: last.image, name: last.commander ?? me.name, x: .7, y: .27, kind: 'fade-left' }),
     last.curve?.length > 1 && lifeLine(last.curve, last.low),
-    h('div', { class: 'on-stage' }, h('p', { class: 'over' }, `${day(last.startedAt)}${last.others.length ? ', ' + t('against', { names: people(last.others) }) : ''}`), h('h1', { tabindex: -1 }, headline(last)),
-      h('p', { class: 'facts' }, [last.commander, last.rounds > 0 && t(last.rounds === 1 ? 'round1' : 'rounds', { n: last.rounds }), last.seconds > 0 && `${clock(last.seconds)} ${t('hours')}`].filter(Boolean).join(' · ')),
-      h('a', { class: 'cta', href: can('game') ? '#game/' + last.id : '#games' }, t(can('game') ? 'relive' : 'all'))))
+    h('div', { class: 'on-stage' }, h('p', { class: 'over' }, `${open ? t('lastTime', { date: day(last.startedAt) }) : day(last.startedAt)}${last.others.length ? ', ' + t('against', { names: people(last.others) }) : ''}`), h('h1', { tabindex: -1 }, open ? t('hello', { name: me.name }) : headline(last)),
+      h('p', { class: 'facts' }, [open && t('undecided'), last.commander, last.rounds > 0 && t(last.rounds === 1 ? 'round1' : 'rounds', { n: last.rounds }), last.seconds > 0 && lasting(last.seconds)].filter(Boolean).join(' · ')),
+      h('a', { class: 'cta', href: can('game') ? '#game/' + last.id : '#games' }, t(!can('game') ? 'all' : last.curve ? 'relive' : 'viewGame'))))
     : emptyStage(0, t('hello', { name: me.name }), t('noGamesText'));
   const door = (href, cls, ...content) => h('a', { class: 'door ' + cls, href, target: href.startsWith('#') ? null : '_blank', rel: href.startsWith('#') ? null : 'noopener' }, content), label = (title, text) => h('span', { class: 'door-text' }, h('b', null, title), text && h('span', null, text));
   const doors = [
@@ -60,7 +62,17 @@ export function homePage(ctx, home) {
     can('tv') && door('tv/', 'd-tv', h('span', { class: 'mini-tv', 'aria-hidden': 'true' }, [1, 2, 3, 4].map(i => h('i', null, picture({ own: i - 1, x: .5, y: .36, zoom: 1.2 })))), label(t('toTv'), t('toTvHint'))),
     last && door('#stats', 'plain-door', h('span', { class: 'mini-bars', 'aria-hidden': 'true' }, [38, 62, 45, 80, 56, 92, 70].map(v => h('i', { css: { height: NS(v) } }))), label(t('stats'), t('statsHint'))),
   ].filter(Boolean);
-  return [hero, ctx.fresh, waiting, can('nights') && home.night && nightStrip(home.night), doors.length > 0 && h('div', { class: doors.filter(d => !d.classList.contains('wide')).length === 4 ? 'doors four' : 'doors' }, doors), creditLineLater()];
+  return [hero, ctx.fresh, waiting, can('nights') && home.night && nightStrip(home.night), doors.length > 0 && h('div', { class: 'doors' }, arrange(doors)), creditLineLater()];
+}
+/** Kacheln so verteilen, dass jede Reihe voll ist: große zu zweit, kleine zu dritt oder viert; am Tablet immer zwei, eine übrige nimmt die ganze Breite. */
+function arrange(doors) {
+  const big = doors.filter(d => d.classList.contains('wide')), small = doors.filter(d => !d.classList.contains('wide')), span = (d, wide, mid) => { d.style.setProperty('--wide', wide); d.style.setProperty('--mid', mid); };
+  const rows = []; let rest = [...small];
+  if (big.length === 1) rows.push([big[0], ...rest.splice(0, rest.length === 2 || rest.length === 5 ? 2 : 1)]); else if (big.length) rows.push(big);
+  while (rest.length) rows.push(rest.splice(0, rest.length === 5 ? 3 : rest.length % 4 === 1 && rest.length > 4 ? 3 : 4));
+  for (const row of rows) { const one = row.length > 1 && row[0].classList.contains('wide') && !row[1].classList.contains('wide'); row.forEach((d, i) => span(d, one ? (i ? 6 / (row.length - 1) : 6) : 12 / row.length, 6)); }
+  const all = rows.flat(); if (all.length % 2) span(all[0], all[0].style.getPropertyValue('--wide'), 12);
+  return all;
 }
 // Die Nennung muss vor den Bildern angemeldet sein, steht aber am Ende
 let line = null;

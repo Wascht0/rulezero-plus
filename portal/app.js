@@ -9,7 +9,7 @@ import { cardsPage, colorsDirty, colorsPage, dropColors, lookPage, overview } fr
 import { gamePage } from './game.js';
 import { nightPage, nightsPage } from './night.js';
 import { homePage, labPage, rivalsPage, startCredits, yearPage } from './stage.js';
-import { clock, day, errorText, language, number, people, percent, person, setLanguage, t } from './text.js';
+import { clock, day, errorText, language, lasting, number, people, percent, person, setLanguage, t } from './text.js';
 
 // Seite → was der Server dafür können muss, ihr Punkt im Menü, volle Breite
 const PAGES = {
@@ -255,10 +255,12 @@ function stayRow() {
   return h('div', { class: 'stay' }, box, h('div', null, h('label', { for: 'stays' }, t(thisHandheld() ? 'stayHere' : 'stay')), hint));
 }
 
+const firstUp = text => text.charAt(0).toUpperCase() + text.slice(1);
 const gameRow = g => h('li', { class: can('game') && 'linked' }, h(can('game') ? 'a' : 'div', { class: 'game-row', href: can('game') && '#game/' + g.id },
-  h('span', { class: g.won ? 'pill won' : 'pill' }, t(g.won ? 'win' : 'loss')),
-  h('div', { class: 'grow' }, h('div', null, g.commander || t('noCommander')), g.others.length > 0 && h('p', { class: 'small' }, t('against', { names: people(g.others) }))),
-  h('div', { class: 'when' }, h('div', null, day(g.startedAt)), h('p', { class: 'small' }, `${rounds(g.rounds)} · ${clock(g.seconds)} ${t('hours')}`))));
+  h('span', { class: g.won ? 'pill won' : g.decided === false ? 'pill unwon' : 'pill' }, t(g.won ? 'win' : g.decided === false ? 'undecided' : 'loss')),
+  // Ohne Commander trägt die Runde die Zeile, sonst stünde überall „Ohne Commander“
+  h('div', { class: 'grow' }, h('div', null, g.commander || (g.others.length ? firstUp(t('against', { names: people(g.others) })) : t('noCommander'))), g.commander && g.others.length > 0 && h('p', { class: 'small' }, t('against', { names: people(g.others) }))),
+  h('div', { class: 'when' }, h('div', null, day(g.startedAt)), h('p', { class: 'small' }, [g.rounds > 0 && rounds(g.rounds), g.seconds > 0 && lasting(g.seconds)].filter(Boolean).join(' · ')))));
 const hasGuests = games => games.some(g => g.others.some(o => o.startsWith('Mitspieler')));
 
 function waitingRow(g) {
@@ -322,11 +324,11 @@ const BUILD = {
   start: (me, all, pending, recent) => can('home') ? homePage(ctx, me) : [
     h('h1', { tabindex: -1 }, t('hello', { name: me.name })),
     fresh && h('div', { class: 'card fresh' }, stayRow()),
-    all.games > 0 && h('div', { class: 'tiles' }, tile(number(all.games), t(all.games === 1 ? 'game1' : 'games')), tile(number(all.wins), t(all.wins === 1 ? 'win1' : 'wins'), true), tile(percent(all.wins, all.games), t('rate'), true), tile(number(all.kills), t('kills')), tile(clock(all.seconds / all.games), t('average'))),
+    all.games > 0 && h('div', { class: 'tiles' }, tile(number(all.games), t(all.games === 1 ? 'game1' : 'games')), tile(number(all.wins), t(all.wins === 1 ? 'win1' : 'wins'), true), tile(percent(all.wins, all.games), t('rate'), true), tile(number(all.kills), t('kills')), tile(lasting(all.seconds / all.games), t('average'))),
     h('div', { class: all.games || pending.games.length ? 'columns' : 'columns single' },
       pending.games.length ? h('div', { class: 'stack first' }, card(pending.games.length === 1 ? t('waiting1') : t('waitingN', { n: pending.games.length }), null, h('p', { class: 'small' }, t('waitingHint')), h('ul', { class: 'rows' }, pending.games.map(waitingRow))),
-        all.games > 0 && card(t('months'), legend([t('wins'), 'won'], [t('losses'), 'lost']), monthBars(all.months)))
-        : all.games > 0 && h('div', { class: 'stack' }, card(t('months'), legend([t('wins'), 'won'], [t('losses'), 'lost']), monthBars(all.months)), h('p', { class: 'small quiet' }, t('nothingWaits'))),
+        all.games > 0 && card(t('months'), legend([t('wins'), 'won'], [t('notWon'), 'lost']), monthBars(all.months)))
+        : all.games > 0 && h('div', { class: 'stack' }, card(t('months'), legend([t('wins'), 'won'], [t('notWon'), 'lost']), monthBars(all.months)), h('p', { class: 'small quiet' }, t('nothingWaits'))),
       recent.games.length ? card(t('recent'), h('a', { href: '#games' }, t('all')), h('ul', { class: 'rows' }, recent.games.map(gameRow)), hasGuests(recent.games) && h('p', { class: 'small foot' }, t('guests'))) : nobody()),
   ].filter(Boolean),
 
@@ -344,19 +346,19 @@ const BUILD = {
     const head = h('div', { class: 'top' }, h('h1', { tabindex: -1 }, t('statsTitle')), (all.games > 0 || filtered) && h('div', { class: 'filters' },
       choose('year', t('filterYear'), t('allYears'), all.filters.years.map(y => [y, y])), choose('commander', t('filterCommander'), t('allCommanders'), all.filters.commanders.map(c => [c, c])), choose('players', t('filterTable'), t('allTables'), [2, 3, 4].map(n => [n, size(n)]))));
     if (!all.games) return [head, h('div', { class: 'grid' }, filtered ? h('div', { class: 'card empty' }, h('h2', null, t('noMatch')), h('button', { onclick: () => { filter = {}; open(false); } }, t('reset'))) : nobody())];
-    const quota = row => percent(row.wins, row.games);
+    const quota = row => percent(row.wins, row.games), hurt = all.recent.some(r => r.dealt || r.taken);
     return [head,
       h('div', { class: 'grid narrow-wide' },
-        h('section', { class: 'card rate' }, ring(all.wins, all.games), h('div', null, h('p', null, h('b', { class: 'gold-text' }, number(all.wins)), ' ', t(all.wins === 1 ? 'win1' : 'wins')), h('p', null, h('b', { class: 'lost-text' }, number(all.games - all.wins)), ' ', t(all.games - all.wins === 1 ? 'loss' : 'losses')),
+        h('section', { class: 'card rate' }, ring(all.wins, all.games), h('div', null, h('p', null, h('b', { class: 'gold-text' }, number(all.wins)), ' ', t(all.wins === 1 ? 'win1' : 'wins')), h('p', null, t(all.games === 1 ? 'inGames1' : 'inGames', { n: number(all.games) })),
           all.bestStreak > 0 && h('p', { class: 'small' }, all.bestStreak === 1 ? t('streak1') : t('streakN', { n: all.bestStreak })))),
-        card(t('months'), legend([t('wins'), 'won'], [t('losses'), 'lost']), monthBars(all.months))),
+        all.months.length > 1 && card(t('months'), legend([t('wins'), 'won'], [t('notWon'), 'lost']), monthBars(all.months))),
       h('div', { class: 'grid two' },
-        all.recent.length > 0 && card(t('damage'), legend([t('dealt'), 'won'], [t('taken'), 'taken']), damageLines(all.recent)),
+        all.recent.length > 1 && hurt && card(t('damage'), legend([t('dealt'), 'won'], [t('taken'), 'taken']), damageLines(all.recent)),
         all.commanders.length > 0 && card(t('commanders'), null, h('ul', { class: 'bars' }, all.commanders.slice(0, 6).map(c => h('li', null, h('div', { class: 'line' }, h('span', null, c.name || t('noCommander')), h('span', null, h('small', null, t('wonOf', c)), ' ', h('b', { class: 'gold-text' }, quota(c)))), h('div', { class: 'bar' }, h('i', { css: { width: `${100 * c.wins / c.games}%` } }))))))),
       h('div', { class: 'grid three' },
         all.opponents.length > 0 && card(t('opponents'), null, table([t('name'), t('games'), t('wins'), t('quota')], all.opponents.map(o => [person(o.name), number(o.games), number(o.wins), quota(o)]))),
         card(t('tables'), null, table([t('filterTable'), t('games'), t('quota')], all.tables.map(x => [size(x.players), number(x.games), quota(x)]))),
-        card(t('sums'), null, table(null, [[t('dealt'), number(all.damageDealt)], [t('taken'), number(all.damageTaken)], [t('kills'), number(all.kills)], [t('roundsPlayed'), number(all.rounds)], [t('playtime'), `${clock(all.seconds)} ${t('hours')}`]])))];
+        card(t('sums'), null, table(null, [[t('dealt'), number(all.damageDealt)], [t('taken'), number(all.damageTaken)], [t('kills'), number(all.kills)], [t('roundsPlayed'), number(all.rounds)], [t('playtime'), lasting(all.seconds)]].filter(([, v]) => v !== '0'))))];
   },
 
   profile: (me, all) => {

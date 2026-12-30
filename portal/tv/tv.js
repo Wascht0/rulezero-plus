@@ -17,7 +17,7 @@ const EN = {
 const store = (where, key, value) => { try { if (value === undefined) return window[where].getItem(key); if (value === null) window[where].removeItem(key); else window[where].setItem(key, value); } catch (e) { /* gesperrt: dann ohne */ } return null; };
 let lang = store('localStorage', 'portal.lang') || ((navigator.language || 'de').indexOf('de') === 0 ? 'de' : 'en');
 const t = (key, name) => (lang === 'en' ? EN : DE)[key].replace('{name}', () => name);
-const guest = name => lang === 'en' ? String(name).replace(/^Mitspieler(?= [2-4]$|$)/, 'Player') : String(name);
+const guest = name => lang === 'en' ? String(name).replace(/^Mitspieler(?= [1-4]$|$)/, 'Player') : String(name);
 
 function h(tag, props, ...children) {
   const el = document.createElement(tag);
@@ -127,10 +127,15 @@ function table(data) {
   if (!data || !data.seats || !data.seats.length) { closeBoard(); show(h('div', { class: 'message' }, brand(), h('h1', null, t('soon'))), h('p', { class: 'tv-quiet', hidden: '' }, t('quiet'))); return; }
   if (!board) {
     board = gameBoard(t, guest);
-    const turn = h('button', { class: 'quiet', onclick: () => { turned = !turned; store('sessionStorage', TURNED, turned ? '1' : null); turn.textContent = t(turned ? 'upright' : 'asTable'); board.show(last, turned); } }, t(turned ? 'upright' : 'asTable'));
+    const turn = h('button', { class: 'quiet', onclick: () => { turned = !turned; store('sessionStorage', TURNED, turned ? '1' : null); turn.textContent = t(turned ? 'upright' : 'asTable'); board.show(numbered(last), turned); } }, t(turned ? 'upright' : 'asTable'));
     show(board.root, CONFIG.api ? null : h('p', { class: 'sample' }, t('preview')), h('p', { class: 'tv-quiet', hidden: '' }, t('quiet')), h('div', { class: 'tools' }, turn, fullButton(), languageButton()));
   }
-  board.show(data, turned);
+  board.show(numbered(data), turned);
+}
+/** Zwei oder mehr ohne Konto heißen wie im übrigen Portal „Mitspieler 1“, „Mitspieler 2“ … nach Platz. */
+function numbered(data) {
+  const guests = data.seats.filter(s => /^Mitspieler( \d+)?$/.test(s.name)).sort((a, b) => a.slot - b.slot);
+  return guests.length < 2 ? data : Object.assign({}, data, { seats: data.seats.map(s => { const n = guests.indexOf(s); return n < 0 ? s : Object.assign({}, s, { name: 'Mitspieler ' + (n + 1) }); }) });
 }
 /** Alles, was nicht das Brett ist, ersetzt den Bildschirm. */
 function closeBoard() { if (board) { board.stop(); board = null; } }

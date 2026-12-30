@@ -144,9 +144,9 @@ export function setPage(ctx, data, key = 'new') {
   const dateOf = iso => new Intl.DateTimeFormat(language(), { day: 'numeric', month: 'long' }).format(new Date(iso));
   /** Andere Spiele für die Probe, sobald der Server sie nennt. */
   function choice() {
-    const list = result.games ?? [];
+    const list = (result.games ?? []).filter(g => g.known === undefined || g.known > 0 || g.id === result.game?.id);
     if (list.length < (result.game ? 2 : 1)) return null;
-    const pick = h('select', { onchange: () => { game = pick.value; probe(); } }, !result.game && h('option', { value: '' }, '–'), list.map(g => { const o = h('option', { value: g.id }, [dateOf(g.startedAt), g.others?.length && t('against', { names: people(g.others) })].filter(Boolean).join(', ')); o.selected = g.id === result.game?.id; return o; }));
+    const pick = h('select', { onchange: () => { game = pick.value; probe(); } }, !result.game && h('option', { value: '' }, '–'), list.map(g => { const o = h('option', { value: g.id }, [dateOf(g.startedAt), g.others?.length ? t('against', { names: people(g.others) }) : g.rounds > 0 && t(g.rounds === 1 ? 'round1' : 'rounds', { n: g.rounds }), g.total && t('trialKnown', { n: g.known, all: g.total })].filter(Boolean).join(' · ')); o.selected = g.id === result.game?.id; return o; }));
     return h('label', { class: 'trial-pick' }, t('trialPick'), pick);
   }
   const calm = (title, text) => side.replaceChildren(...[h('div', { class: 'trial-calm' }, image('ui_set_sanduhr.svg', 44), h('div', null, h('h2', { class: 'verdict' }, title), h('p', { class: 'muted' }, text)))].concat(result && choice() || []));
@@ -154,7 +154,7 @@ export function setPage(ctx, data, key = 'new') {
     side.classList.remove('waiting-trial');
     if (!d.now.rules.length && !d.now.custom.length) return calm(t('trialEmpty'), t('Sets_EmptyText'));
     if (!result) return;
-    if (!result.game) return calm(t('trialNone'), t('trialNoneText'));
+    if (!result.game) return result.reason === 'unfinished' ? calm(t('trialThin'), t('trialUnfinished')) : result.reason === 'nothing_known' ? calm(t('trialThin'), t('trialUnknown')) : calm(t('trialNone'), t('trialNoneText'));
     const label = u => u.rule ? say(RULES.get(u.rule)?.name) : nameOf(d.now.custom[u.custom] ?? {}), date = dateOf(result.game.startedAt), known = result.rules.length, all = known + result.unknown.length;
     // Eine Aussage gibt es nur, wenn das Spiel zu genug Regeln etwas weiß und damit wirklich Punkte entstehen
     if (!known) return calm(t('trialThin'), t('trialNothing', { date }));
