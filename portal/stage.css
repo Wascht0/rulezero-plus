@@ -84,7 +84,7 @@ main.wide > .loading, main.wide > .card { margin: 9rem var(--side) 0; }
 .p-games h1 { color: var(--gold); font-size: clamp(1.9rem, 3.4vw, 2.9rem); }
 .big-number { display: block; font: clamp(13rem, 33vw, 30rem)/.78 Digits, serif; letter-spacing: -.03em; margin: 2.2rem 0 2rem -.04em; }
 .after { font: clamp(2rem, 5.4vw, 4.8rem)/1 Title, serif; }
-.favourite { position: absolute; z-index: 1; right: max(var(--side), calc(50vw - 680px + var(--side))); bottom: 3rem; text-align: right; display: grid; gap: .35rem; max-width: 42%; font-size: 1.2rem; text-shadow: 0 0 24px #070b17; }
+.favourite { position: absolute; z-index: 1; right: max(var(--side), calc(50vw - 680px + var(--side))); bottom: 3rem; text-align: right; display: grid; gap: .35rem; max-width: min(42%, 34rem); font-size: 1.2rem; text-shadow: 0 0 24px #070b17; }
 .favourite b { font: clamp(2rem, 4vw, 3.6rem)/1 Title, serif; }
 .beam { position: absolute; top: -3rem; width: 38rem; height: 60rem; background: linear-gradient(180deg, rgb(242 193 78 / .2), transparent 88%); clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%); transform-origin: 50% 0; filter: blur(6px); }
 .beam.one { left: 1%; transform: rotate(-9deg); } .beam.two { left: 17%; width: 32rem; transform: rotate(7deg); opacity: .8; }
@@ -132,7 +132,7 @@ main.wide > .loading, main.wide > .card { margin: 9rem var(--side) 0; }
 .versus-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 4rem; margin-top: 1.6rem; }
 .versus h2, .mountains h2 { color: var(--gold); font-size: 2rem; margin-bottom: 1.1rem; } .versus h2 { text-align: center; }
 .vs { display: grid; grid-template-columns: 1fr 9rem 1fr; align-items: center; margin-bottom: .7rem; font-size: 1.2rem; }
-.vs-name { text-align: center; overflow-wrap: anywhere; hyphens: auto; line-height: 1.15; padding: 0 .4rem; }
+.vs-name { text-align: center; overflow-wrap: anywhere; line-height: 1.15; padding: 0 .4rem; }
 .vs-side { display: flex; align-items: center; gap: .7rem; height: 2.8rem; } .vs-side.a { justify-content: flex-end; } .vs-side.b { flex-direction: row-reverse; justify-content: flex-end; }
 .vs-side i { height: 100%; width: calc((100% - 4.6rem) * var(--w)); min-width: 3px; background: var(--blue); } .vs-side.b i { background: var(--leaf); }
 .vs-side b { font: 1.7rem Title, serif; white-space: nowrap; } .vs-side small { color: var(--muted); }
@@ -154,9 +154,9 @@ g.a .edge { stroke: var(--blue); } g.a .fill { fill: var(--blue); } g.b .edge { 
 .node { position: absolute; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: .5rem; color: var(--ivory); }
 .node:hover { text-decoration: none; } .node .head { width: calc(13rem * var(--k)); height: calc(13rem * var(--k)); transition: transform .2s; } .node .head::after { border-width: 5px; }
 a.node:hover .head { transform: scale(1.05); }
-.node b { font: 2rem/1.05 Title, serif; max-width: 13rem; text-align: center; overflow-wrap: anywhere; hyphens: auto; text-shadow: 0 0 10px #0b1024, 0 0 4px #0b1024; } .node[aria-current] b { color: var(--gold); }
+.node b { font: 2rem/1.05 Title, serif; width: max-content; max-width: 13rem; text-align: center; overflow-wrap: break-word; text-shadow: 0 0 10px #0b1024, 0 0 4px #0b1024; } .node[aria-current] b { color: var(--gold); }
 .duel { background: #0b1024; } .duel-top { position: relative; height: clamp(26rem, 44vw, 39rem); overflow: hidden; } .duel-top .digits { font-size: clamp(6rem, 12vw, 11rem); }
-.duel-names { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.3rem 1.9rem; } .duel-names b { font: 2rem Title, serif; flex: none; max-width: 38%; overflow-wrap: anywhere; } .duel-names span { color: var(--muted); text-align: center; }
+.duel-names { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.3rem 1.9rem; } .duel-names b { font: 2rem/1.1 Title, serif; flex: 0 1 38%; min-width: 0; overflow-wrap: anywhere; } .duel-names b:last-child { text-align: right; } .duel-names span { color: var(--muted); text-align: center; }
 .duel-rows { padding: 0 1.9rem 2rem; display: grid; gap: 1.6rem; }
 .duel-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .7rem 1rem; font-size: 1.15rem; } .duel-row b { font: 2.8rem/.8 Digits, serif; color: #c3cadc; } .duel-row b:nth-of-type(2) { text-align: right; } .duel-row .lead-side { color: var(--ivory); }
 .duel-row i { grid-column: 1 / -1; height: 1rem; background: linear-gradient(105deg, var(--mine) calc(var(--a) * 100% - 4px), #0b1024 calc(var(--a) * 100% - 4px) calc(var(--a) * 100% + 4px), var(--theirs) calc(var(--a) * 100% + 4px)); }
@@ -204,7 +204,7 @@ a.node:hover .head { transform: scale(1.05); }
   .p-month { grid-template-columns: 1fr !important; } .p-month h2 { font-size: 3.6rem; } .moons { flex-wrap: wrap; gap: 1rem 0; } .moons li { flex: 0 0 25%; } .moons i, .moons .best i { width: calc(3.4rem * var(--size)); height: calc(3.4rem * var(--size)); margin-bottom: .3rem; } .year .share-card { max-width: 14.5rem; margin-bottom: 1.2rem; }
   .lab-hero { height: 33rem; } .lab-text { left: 1.1rem; bottom: 1rem; } .b .lab-text { right: 1.1rem; } .lab-text > b { font-size: 4.6rem; } .lab-text h2 { font-size: 1.45rem; max-width: 9rem; } .b .lab-text h2 { margin-left: auto; } .lab-text p { font-size: .95rem; max-width: 9rem; } .b .lab-text p { margin-left: auto; } .ten { gap: .2rem; } .ten i { width: .8rem; } .lab-text > small { font-size: .85rem; } .lab-hero:not(.single) .a { clip-path: polygon(0 0, 100% 0, 83% 100%, 0 100%); }
   .vs { grid-template-columns: 1fr 6.4rem 1fr; font-size: 1.05rem; } .vs-side { height: 2.3rem; } .vs-side b { font-size: 1.35rem; } .vs-side i { width: calc((100% - 3.7rem) * var(--w)); } .mount-box { height: 13rem; } .peak { font-size: 1.2rem; transform: translate(-50%, -2rem); } .mount-axis span:nth-child(even) { display: none; }
-  .net-side { padding: 5.4rem 1rem 1.4rem; } .net { min-height: 27rem; } .node .head { width: calc(7.6rem * var(--k)); height: calc(7.6rem * var(--k)); } .node b { font-size: 1.3rem; max-width: 7.6rem; } .duel-top { height: 21rem; } .duel-names { padding: 1rem; } .duel-names b { font-size: 1.5rem; } .duel-rows { padding: 0 1rem 1.5rem; } .duel-row b { font-size: 2.2rem; }
+  .net-side { padding: 5.4rem 1rem 1.4rem; } .net { min-height: 27rem; } .node .head { width: calc(7.6rem * var(--k)); height: calc(7.6rem * var(--k)); } .node b { font-size: 1.3rem; max-width: 7.6rem; } .duel-top { height: 21rem; } .duel-names { padding: 1rem; } .duel-names b { font-size: 1.25rem; } .duel-rows { padding: 0 1rem 1.5rem; } .duel-row b { font-size: 2.2rem; }
 }
 
 /* Spielakte */

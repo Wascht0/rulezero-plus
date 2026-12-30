@@ -62,7 +62,7 @@ async function pair(box, done) {
       secret = own.secret;
       until = performance.now() + VALID;   // die Uhr des Computers kann falsch gehen, deshalb zählt die Dauer
     } catch (e) {
-      if (alive()) message(t(e.code === 'offline' ? 'offlineTitle' : 'failTitle'), e.code === 'offline' ? t('offlineText') : errorText(e.code), t('retry'));
+      if (alive()) message(t(e.code === 'offline' ? 'offlineTitle' : 'failTitle'), e.code === 'offline' ? t('offlineText') : errorText(e.code) === t('e_other') ? t('laterText') : errorText(e.code), t('retry'));
       return;
     }
     if (!alive()) return;

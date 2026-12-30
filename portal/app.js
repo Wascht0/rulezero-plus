@@ -157,7 +157,7 @@ async function open(focus = true) {
 }
 
 const trouble = (e, retry) => h('div', { class: 'card empty' }, e.code === 'offline' && icon('offline', 40), h('h1', { tabindex: -1 }, t(e.code === 'offline' ? 'offlineTitle' : 'failTitle')),
-  h('p', null, e.code === 'offline' ? t('offlineText') : errorText(e.code)), h('button', { class: 'gold', onclick: retry }, t('retry')));
+  h('p', null, e.code === 'offline' ? t('offlineText') : errorText(e.code) === t('e_other') ? t('laterText') : errorText(e.code)), h('button', { class: 'gold', onclick: retry }, t('retry')));
 
 /** Anmeldung am Handy beendet oder abgelaufen: zurück zum Anfang, nichts bleibt stehen. */
 function ended(e) {

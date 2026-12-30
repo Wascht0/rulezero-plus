@@ -8,7 +8,7 @@ html, body, #tv { height: 100%; }
 html, body { background: #070b17; color: #f8f1df; font-family: Text, sans-serif; overflow: hidden; }
 body:not(.moving) .board { cursor: none; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; border-radius: 1.4vh; padding: 1.2vh 2.4vh; min-height: 44px; background: #1e2744; }
-button.gold { background: #f2c14e; color: #1a1405; font-size: 3.2vh; } button.quiet { background: none; color: #f2c14e; font-size: 2.3vh; } button:focus { outline: 4px solid #f2c14e; outline-offset: 4px; }
+button.gold { background: #f2c14e; color: #1a1405; font-size: 3.2vh; } button.quiet { background: none; color: #f2c14e; font-size: 14px; font-size: max(14px, 2.3vh); } button:focus { outline: 4px solid #f2c14e; outline-offset: 4px; }
 .too-old { padding: 20vh 10vw; font-size: 3vh; text-align: center; opacity: 0; animation: late 0s 6s forwards; } @keyframes late { to { opacity: 1; } }
 .brand { display: flex; align-items: center; font: 4vh Title, serif; } .brand img { width: 6vh; height: 6vh; border-radius: 1.3vh; margin-right: 1.6vh; }
 
@@ -22,7 +22,7 @@ button.gold { background: #f2c14e; color: #1a1405; font-size: 3.2vh; } button.qu
 .bd { position: absolute; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; background: #0a0f1e; } body:not(.moving) .bd { cursor: none; }
 .bd-table-top { position: relative; transform-origin: 0 0; font-weight: 600; } .bd-field, .bd-field div, .bd-disc { position: absolute; }
 .bd-field { border-radius: 36px; overflow: hidden; transition: opacity .5s; } .bd-inner { overflow: hidden; } .bd-art, .bd-front, .bd-cards, .bd-dim, .bd-dead { left: 0; right: 0; top: 0; bottom: 0; }
-.bd-turn { left: 0; right: 0; top: 0; bottom: 0; border: 4px solid #f2c14e; border-radius: 36px; opacity: 0; transition: opacity .5s; } .current .bd-turn { opacity: 1; } .quiet { opacity: .4; }
+.bd-turn { left: 0; right: 0; top: 0; bottom: 0; border: 4px solid #f2c14e; border-radius: 36px; opacity: 0; transition: opacity .5s; } .current .bd-turn { opacity: 1; } .bd-field.quiet { opacity: .4; }
 .bd-cards { display: flex; background: #000; } .bd-cards img { flex: 1; width: 0; min-width: 0; height: 100%; object-fit: cover; object-position: 50% 30%; } .bd-cards img + img { margin-left: 3px; } .bd-dim { background: #000; } .bd-edge { left: 15.2px; right: 15.2px; top: 9px; bottom: 9px; border-radius: 20px; }
 .bd-credit { left: 0; width: 19.2px; writing-mode: vertical-rl; display: flex; align-items: center; justify-content: flex-end; line-height: 1; white-space: nowrap; } .bd-credit.right { left: auto; right: 0; transform: rotate(180deg); justify-content: flex-start; }
 .digits { font-family: Digits, Title, serif; font-weight: 400; } .bd-score { left: 0; right: 0; text-align: center; line-height: .674; white-space: nowrap; }
