@@ -26,7 +26,7 @@ let visit = null;          // Einmal-Link aus der App: { link, ask } bis er eing
 let byCode = false, fresh = false;   // am Handy doch der QR-Code; gerade per Link angemeldet
 
 // ── Rahmen ──────────────────────────────────────────────────────────────
-const brand = () => h('a', { class: 'brand', href: '#start' }, h('img', { src: 'logo.png', alt: '', width: 40, height: 40 }), CONFIG.name);
+const brand = () => h('a', { class: 'brand', href: '#start' }, h('img', { src: 'logo.png', alt: '', width: 40, height: 40 }), h('img', { class: 'word', src: 'schriftzug.png', alt: CONFIG.name, width: 98, height: 44 }));
 const languageButton = () => h('button', { class: 'plain', lang: language() === 'de' ? 'en' : 'de', onclick: () => { setLanguage(language() === 'de' ? 'en' : 'de'); toastBox.className = ''; draw(); } }, language() === 'de' ? 'English' : 'Deutsch');
 const footer = () => {
   const german = language() === 'de';

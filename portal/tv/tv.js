@@ -57,7 +57,7 @@ function qr(code) {
 }
 const languageButton = () => h('button', { class: 'quiet', onclick: () => { lang = lang === 'en' ? 'de' : 'en'; store('localStorage', 'portal.lang', lang); redraw(); } }, t('other'));
 const fullButton = () => document.documentElement.requestFullscreen && !document.fullscreenElement ? h('button', { class: 'quiet', onclick: () => document.documentElement.requestFullscreen().catch(() => {}) }, t('full')) : null;
-const brand = () => h('div', { class: 'brand' }, h('img', { src: '../logo.png', alt: '' }), CONFIG.name);
+const brand = () => h('div', { class: 'brand' }, h('img', { src: '../logo.png', alt: '' }), h('img', { class: 'word', src: '../schriftzug.png', alt: CONFIG.name }));
 let redraw = () => {}, clock = null;
 
 function pairView(code, until, note) {
