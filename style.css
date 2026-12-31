@@ -30,9 +30,10 @@ header.site .wrap {
 .brand img { display: block; }
 /* Schriftzug: Das V ragt oben und unten heraus. Mittig neben der Maske stehen die kleinen Buchstaben, nicht das ganze Bild; die Kopfzeile wächst nicht. */
 .brand .word { width: 98px; height: 44px; margin: -4px 0; transform: translateY(-9%); }
-.word-big { display: block; width: 420px; max-width: 100%; height: auto; }
+.logo { display: flex; align-items: center; gap: clamp(13px, 3vw, 21px); }
+.word-big { display: block; width: 340px; min-width: 0; flex: 0 1 auto; height: auto; }
 @media print { header.site, .hero h1 { background: #0e1424; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }   /* Gold bleibt auch auf Papier auf dunklem Grund */
-.mark { display: block; margin: 0 0 1rem; }
+.mark { display: block; width: clamp(80px, 24vw, 128px); height: auto; flex: none; }
 nav.site { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
 nav.site a { font-size: .95rem; }
 .lang { font-size: .9rem; color: var(--muted); }
